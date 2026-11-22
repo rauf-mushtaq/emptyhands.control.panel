@@ -182,14 +182,14 @@
   <section class="view" id="view-homework" hidden>
     <div class="coach-cols">
       <form class="card stack" id="form-homework" novalidate>
-        <h2>Set homework</h2>
+        <h2 id="hw-form-title">Set homework</h2>
         <label>For<select name="target" id="hw-target"></select></label>
         <label>Homework<input name="title" maxlength="120" required placeholder="e.g. Practise Heian Nidan 5 times"></label>
         <label>Details <small>(optional)</small><textarea name="details" rows="4" maxlength="2000" placeholder="Anything to focus on"></textarea></label>
         <label>Due date <small>(optional)</small><input name="due" type="date"></label>
         <label>Signed<input name="from" maxlength="60" placeholder="e.g. Azeem Sensei"></label>
         <p class="form-error" hidden></p>
-        <button class="btn btn--seal" type="submit">Send homework</button>
+        <div class="row-actions"><button class="btn btn--seal" type="submit" id="hw-submit">Send homework</button><button class="btn btn--ghost" type="button" id="hw-cancel" hidden>Cancel</button></div>
       </form>
       <div>
         <div class="card-head"><h2>Homework set</h2><button class="btn btn--ghost btn--sm" id="refresh-hw" type="button">Refresh ticks</button></div>

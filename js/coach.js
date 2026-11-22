@@ -608,17 +608,37 @@ function drawHomeworkAdmin() {
       <h3>${esc(h.title)}</h3>
       ${h.details ? `<p class="muted">${esc(h.details).replace(/\n/g, '<br>')}</p>` : ''}
       <div class="hw-progress" aria-hidden="true"><span style="width:${pct}%"></span></div>
-      <p class="fine"><b>${done.length} of ${who.length}</b> done · set ${timeAgo(h.createdAt)}${h.from ? ' by ' + esc(h.from) : ''}</p>
+      <p class="fine"><b>${done.length} of ${who.length}</b> done · set ${timeAgo(h.createdAt)}${h.from ? ' by ' + esc(h.from) : ''}${h.editedAt ? ' · edited' : ''}</p>
       ${who.length ? `<details><summary>Who’s done it</summary><ul>
         ${done.map(s => `<li class="done">✓ ${esc(s.name)}</li>`).join('')}${todo.map(s => `<li>${esc(s.name)} — not yet</li>`).join('')}</ul></details>` : ''}
-      <p class="row-actions"><button class="linkish danger" data-delhw="${esc(h.id)}">Delete</button></p>
+      <p class="row-actions"><button class="linkish" data-edithw="${esc(h.id)}">Edit</button> <button class="linkish danger" data-delhw="${esc(h.id)}">Delete</button></p>
     </article>`;
   }).join('') : '<div class="empty"><span aria-hidden="true">宿</span><p>No homework set yet.</p></div>';
 }
+// Editing homework: the Set homework form fills in with it and saves the changes instead.
+let editingHw = null;
+function hwFormMode(h) {
+  const form = $('#form-homework');
+  editingHw = h ? h.id : null;
+  $('#hw-form-title').textContent = h ? 'Edit homework' : 'Set homework';
+  $('#hw-submit').textContent = h ? 'Save changes' : 'Send homework';
+  $('#hw-cancel').hidden = !h;
+  showError(form);
+  if (!h) { form.title.value = ''; form.details.value = ''; form.due.value = ''; return; }
+  const target = h.student ? 's:' + h.student : 'a:' + (h.audience || 'all');
+  if (![...form.target.options].some(o => o.value === target)) form.target.add(new Option(h.student ? 'One student' : AUDIENCES[h.audience] || 'Everyone', target));
+  form.target.value = target;
+  form.title.value = h.title || ''; form.details.value = h.details || ''; form.due.value = h.due || ''; form.from.value = h.from || '';
+  form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  form.title.focus({ preventScroll: true });
+}
+$('#hw-cancel').addEventListener('click', () => hwFormMode(null));
 $('#hw-admin').addEventListener('click', async e => {
+  const ed = e.target.closest('[data-edithw]');
+  if (ed) { const h = state.homework.find(x => x.id === ed.dataset.edithw); if (h) hwFormMode(h); return; }
   const b = e.target.closest('[data-delhw]');
   if (!b || !confirm('Delete this homework for everyone?')) return;
-  try { await api.deleteHomework(b.dataset.delhw); toast('Homework deleted'); } catch (err) { toast(errorText(err), 'bad'); }
+  try { await api.deleteHomework(b.dataset.delhw); if (editingHw === b.dataset.delhw) hwFormMode(null); toast('Homework deleted'); } catch (err) { toast(errorText(err), 'bad'); }
 });
 $('#refresh-hw').addEventListener('click', e => busy(e.currentTarget, loadStudents));
 $('#form-homework').addEventListener('submit', async e => {
@@ -630,10 +650,16 @@ $('#form-homework').addEventListener('submit', async e => {
   if (!h.title) return showError(form, 'Please say what the homework is.');
   await busy(form.querySelector('[type=submit]'), async () => {
     try {
-      await api.addHomework(h);
+      if (editingHw) {
+        await api.updateHomework(editingHw, h);
+        hwFormMode(null);
+        toast('Homework updated');
+      } else {
+        await api.addHomework(h);
+        form.title.value = ''; form.details.value = ''; form.due.value = '';
+        toast('Homework sent — ' + hwTargets({ ...h, id: '' }).length + ' student(s) will see it');
+      }
       try { localStorage.setItem(NAME_KEY, h.from); } catch { /* storage blocked */ }
-      form.title.value = ''; form.details.value = ''; form.due.value = '';
-      toast('Homework sent — ' + hwTargets({ ...h, id: '' }).length + ' student(s) will see it');
     } catch (err) { showError(form, errorText(err)); }
   });
 });
