@@ -1,6 +1,7 @@
 import { backend, DEMO, isCoach, errorText } from './backend.js';
 import { OWNER_EMAILS, STUDENT_URL } from './config.js';
 import { webPushReady, webPushToken } from './webpush.js';
+import { setupGradings, setGradings, drawGradings, gradingsDirty } from './gradings.js';
 import {
   $, $$, esc, GRADES, DISCIPLINES, DOJOS, AUDIENCES, CLASS_CHATS, CLASS_JOURNALS, classChatName, renderYear, legendHTML, loadCalendar, calendarYears,
   noticeIsFor, homeworkIsFor, DEFAULT_FEES, FEE_GROUPS, FEE_LEVELS, paypalLink, longDate,
@@ -12,6 +13,7 @@ const state = { gch: 'karate', user: null, students: [], notices: [], requests: 
 const ed = { year: new Date().getFullYear(), days: {}, timings: [], pdf: '', dirty: false, published: false };
 const NAME_KEY = 'eh-coach-name';
 const savedName = () => { try { return localStorage.getItem(NAME_KEY) || ''; } catch { return ''; } };
+setupGradings({ api: () => api, students: () => state.students, savedName });
 
 function showError(form, msg) { const el = $('.form-error', form); el.textContent = msg || ''; el.hidden = !msg; }
 
@@ -36,11 +38,13 @@ function show(id) {
   if (id === 'licences') drawLicences();
   if (id === 'medals') drawAwardStudents();
   if (id === 'register') openRegister();
+  if (id === 'gradings') drawGradings();
 }
 // Any [data-go] button (side menu, bottom bar, Home cards) opens that page.
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-go]');
   if (!b || !state.user || $('#coach-tabs').hidden) return;
+  if (state.view === 'gradings' && b.dataset.go !== 'gradings' && gradingsDirty() && !confirm('Leave this grading sheet without saving your changes?')) return;
   if ($('#side-menu').open) $('#side-menu').close();
   scrollTo(0, 0);
   state.autoStart = false;
@@ -169,6 +173,7 @@ async function onAuth(user) {
   // One group chat and one training journal per class; Sensei see them all (state.gch is the class open).
   [...Object.keys(CLASS_CHATS), ...Object.keys(CLASS_JOURNALS)].forEach(id => state.stops.push(api.watchChannel(id, list => { state[id] = list; drawChannel(); })));
   state.stops.push(api.watchAwards(list => { state.awards = list; drawAwards(); drawHome(); }));
+  state.stops.push(api.watchGradings(setGradings));
   state.stops.push(api.watchPaymentsForMonth(monthKey(), list => { state.monthPay = list; drawHome(); }));
   $('#side-email').textContent = user.email;
   $('#form-award').from.value = savedName();

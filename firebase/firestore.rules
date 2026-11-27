@@ -211,6 +211,11 @@ service cloud.firestore {
     }
 
     // Medals: Sensei award them to students; each student reads their own.
+    // Grading record sheets: Sensei only (they hold every student's marks and comments).
+    match /gradings/{id} {
+      allow read, write: if isCoach();
+    }
+
     match /awards/{id} {
       allow read: if isCoach() || (signedIn() && resource.data.uid == request.auth.uid);
       allow create: if isCoach()

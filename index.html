@@ -37,6 +37,7 @@
     <button data-go="licences">Licences</button>
     <button data-go="register">Register</button>
     <button data-go="medals">Medals</button>
+    <button data-go="gradings">Gradings</button>
     <button data-go="calendar">Calendar</button>
     <button data-go="coaches">Sensei</button>
   </nav>
@@ -102,6 +103,7 @@
         <button type="button" class="quick-card" data-go="homework"><span class="quick-icon">宿</span><b>Set<br>homework</b></button>
         <button type="button" class="quick-card" data-go="medals"><span class="quick-icon">🏅</span><b>Award<br>medal</b></button>
         <button type="button" class="quick-card" data-go="payments"><span class="quick-icon">£</span><b>Who has<br>paid</b></button>
+        <button type="button" class="quick-card" data-go="gradings"><span class="quick-icon">段</span><b>Grading<br>sheets</b></button>
         <button type="button" class="quick-card" data-go="licences"><span class="quick-icon">帯</span><b>Student<br>licences</b></button>
         <button type="button" class="quick-card" data-go="students"><span class="quick-icon">人</span><b>All<br>students</b></button>
         <button type="button" class="quick-card" data-go="calendar"><span class="quick-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><b>Edit<br>calendar</b></button>
@@ -344,6 +346,68 @@
         <h2>Medals awarded</h2>
         <div class="medal-list" id="award-list"></div>
       </div>
+    </div>
+  </section>
+
+  <!-- Grading record sheets -->
+  <section class="view" id="view-gradings" hidden>
+    <div id="gr-list-view">
+      <div class="view-head">
+        <div><p class="eyebrow">Grading record sheets</p><h1>Gradings</h1></div>
+        <div class="view-actions">
+          <label class="btn btn--ghost btn--sm file-btn">Import from Excel<input type="file" id="gr-import" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+          <button class="btn btn--seal btn--sm" id="gr-new" type="button">New grading</button>
+        </div>
+      </div>
+      <p class="muted fine">Each grading has a record sheet with every student’s marks out of 5, their result and comments. Only Sensei can see these. <b>Import from Excel</b> reads your grading spreadsheet on this device; the file isn’t uploaded.</p>
+      <div class="gr-list" id="gr-list"></div>
+    </div>
+
+    <div id="gr-edit" hidden>
+      <div class="view-head">
+        <div><button class="linkish no-print" id="gr-back" type="button">‹ All gradings</button><h1 id="gr-title">Grading</h1></div>
+        <div class="view-actions no-print"><span class="muted fine" id="gr-status" aria-live="polite"></span><button class="btn btn--ghost btn--sm" id="gr-print" type="button">Print</button><button class="btn btn--seal btn--sm" id="gr-save" type="button">Save</button></div>
+      </div>
+      <form class="card gr-head" id="gr-form" novalidate>
+        <label>Date<input name="date" type="date" required></label>
+        <label>Name of grading<input name="title" maxlength="80" placeholder="e.g. Red to Brown"></label>
+        <label>Grades<input name="grades" maxlength="120" placeholder="e.g. Red to Yellow (9th Kyu – 1st Kyu)"></label>
+        <label>Type<select name="type"><option value="final">Final grading</option><option value="mock">Mock grading</option></select></label>
+        <label>Grading examiner<input name="examiner" maxlength="80"></label>
+        <label>Assistant examiner<input name="assistant" maxlength="80"></label>
+      </form>
+
+      <div class="card-head"><h2>Students <small id="gr-count"></small></h2><span class="muted fine">Marks out of 5</span></div>
+      <div class="table-wrap"><table class="students gr-table">
+        <thead><tr><th>Student</th><th>Kihon</th><th>Kicks</th><th>Kata</th><th>Kumite</th><th>Supp.</th><th>Average</th><th>Result</th><th>Comments</th><th>More</th><th class="no-print"><span class="sr-only">Remove</span></th></tr></thead>
+        <tbody id="gr-rows"></tbody>
+      </table></div>
+      <div class="gr-add no-print">
+        <label class="sr-only" for="gr-add-student">Add a student</label>
+        <select id="gr-add-student"></select>
+        <button class="btn btn--ghost btn--sm" id="gr-add" type="button">Add to sheet</button>
+      </div>
+
+      <label class="card stack gr-overall">Overall comments from the grading examiner<textarea id="gr-overall" rows="4" maxlength="3000"></textarea></label>
+
+      <details class="card gr-guide">
+        <summary>Results guidelines and what’s marked</summary>
+        <ul class="plain">
+          <li><span class="tag r-CP">Conditional pass</span> A basic understanding of their syllabus, but they <b>cannot</b> fairly demonstrate 50% of their techniques.</li>
+          <li><span class="tag r-P">Pass</span> A basic understanding of their syllabus, and they can fairly demonstrate 70% of their techniques.</li>
+          <li><span class="tag r-M">Merit</span> A <b>good</b> understanding of their syllabus, and they can <b>confidently</b> demonstrate 70% of their techniques.</li>
+          <li><span class="tag r-D">Distinction</span> An <b>excellent</b> understanding of their syllabus, and they can <b>comprehensively</b> demonstrate 80% of their techniques.</li>
+        </ul>
+        <p class="fine"><b>Standard expected:</b> Beginners (white to red) = Pass · Intermediate (yellow to purple stripe) = Merit · Advanced (all brown belts) = Distinction · Yudansha (all black belts) = Yudansha standard.</p>
+        <dl class="gr-areas">
+          <dt>Kihon</dt><dd>Kihon or kihon combinations: Oi Zuki / Sanbon Zuki, Gyaku Zuki / Kizami Zuki, Age Uke, Ude Uke, Uchi Uke, Gedan Barai, Shuto Uke, Kakiwake Uke and Haiwan Uke combinations.</dd>
+          <dt>Kicks</dt><dd>Mae Geri / Ren Mae Geri, Keage Geri, Mawashi and Kekomi Geri, Mikazuki and Ushiro Geri.</dd>
+          <dt>Kata</dt><dd>Taikyoku Shodan / Sandan, Heian Shodan to Godan, Tekki Shodan, Bassai Dai / Kanku Dai, and optional kata.</dd>
+          <dt>Kumite</dt><dd>Gohon, Sanbon and Kihon Ippon Kumite (set kumite), set kumite in Jiyu form, and Jiyu Kumite.</dd>
+          <dt>Supp.</dt><dd>Stances and terminology, etiquette and spirit, theory.</dd>
+        </dl>
+      </details>
+      <p class="row-actions no-print"><button class="linkish danger" id="gr-delete" type="button">Delete this grading sheet</button></p>
     </div>
   </section>
 

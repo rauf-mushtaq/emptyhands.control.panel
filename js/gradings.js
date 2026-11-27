@@ -1,0 +1,358 @@
+// Grading record sheets (Sensei panel): one sheet per grading, with each student's marks out of 5
+// for Kihon, Kihon kicks, Kata, Kumite and Supplementary, their result and comments. Sensei can
+// start a new sheet, edit any sheet, or import the Excel grading sheet (read in the browser).
+import { $, esc, GRADES, toast, busy, todayKey, dateOf } from './common.js';
+import { errorText } from './backend.js';
+import { readXlsx } from './xlsx.js';
+
+export const AREAS = [
+  { key: 'kihon', label: 'Kihon', short: 'Kihon' },
+  { key: 'kicks', label: 'Kihon kicks', short: 'Kicks' },
+  { key: 'kata', label: 'Kata', short: 'Kata' },
+  { key: 'kumite', label: 'Kumite', short: 'Kumite' },
+  { key: 'supp', label: 'Supplementary', short: 'Supp.' },
+];
+export const RESULTS = { CP: 'Conditional pass', P: 'Pass', M: 'Merit', D: 'Distinction', F: 'Fail' };
+
+let ctx; // { api: () => api, students: () => [...], savedName: () => '' }
+const gr = { list: [], open: null, dirty: false };
+
+export function setupGradings(c) { ctx = c; }
+export const gradingsDirty = () => !!(gr.open && gr.dirty);
+export function setGradings(list) {
+  gr.list = list;
+  // Someone saved the open sheet (here or on another device): show the saved copy unless there are unsaved edits.
+  if (gr.open && gr.open.id && !gr.dirty) {
+    const g = list.find(x => x.id === gr.open.id);
+    if (g) gr.open = structuredClone(g);
+  }
+  if (!$('#view-gradings').hidden) drawGradings();
+}
+export function drawGradings() { if (gr.open) drawEditor(); else drawList(); }
+
+const students = () => ctx.students().filter(s => s.role === 'student');
+const num = v => (typeof v === 'number' && !Number.isNaN(v) ? v : null);
+const average = r => {
+  const v = AREAS.map(a => num(r[a.key])).filter(x => x !== null);
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+};
+const band = v => (v === null ? '' : v >= 4 ? 's-hi' : v >= 3 ? 's-mid' : 's-lo');
+const fmt = v => (v === null ? '—' : (Math.round(v * 10) / 10).toString());
+const monthDay = key => {
+  if (!key) return { d: '?', m: 'No date' };
+  const t = dateOf(key);
+  return { d: t.getDate(), m: t.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) };
+};
+const resultCounts = rows => Object.keys(RESULTS).map(k => [k, rows.filter(r => r.result === k).length]).filter(([, n]) => n);
+
+// ---- the list of grading sheets ----
+function drawList() {
+  $('#gr-list-view').hidden = false;
+  $('#gr-edit').hidden = true;
+  $('#gr-list').innerHTML = gr.list.length ? gr.list.map(g => {
+    const rows = g.rows || [];
+    const { d, m } = monthDay(g.date);
+    return `<button type="button" class="card gr-card" data-gropen="${esc(g.id)}">
+      <span class="gr-date"><b>${d}</b><small>${esc(m)}</small></span>
+      <span class="gr-card-main">
+        <span class="eyebrow">${g.type === 'mock' ? 'Mock grading' : 'Grading'}${g.examiner ? ' · ' + esc(g.examiner) : ''}</span>
+        <b>${esc(g.title || 'Grading')}</b>${g.grades ? `<small>${esc(g.grades)}</small>` : ''}
+        <span class="gr-chips"><span class="tag">${rows.length} student${rows.length === 1 ? '' : 's'}</span>${resultCounts(rows).map(([k, n]) => `<span class="tag r-${k}">${n} ${RESULTS[k].toLowerCase()}</span>`).join('')}</span>
+      </span>
+      <span class="gr-go" aria-hidden="true">›</span></button>`;
+  }).join('') : '<div class="empty"><span aria-hidden="true">段</span><p>No grading sheets yet. Start a new grading, or import your Excel grading sheet.</p></div>';
+}
+$('#gr-list').addEventListener('click', e => {
+  const b = e.target.closest('[data-gropen]');
+  const g = b && gr.list.find(x => x.id === b.dataset.gropen);
+  if (g) openGrading(g);
+});
+$('#gr-new').addEventListener('click', () => openGrading({
+  date: todayKey(), title: '', grades: '', type: 'final', examiner: ctx.savedName(), assistant: '', overall: '', rows: [],
+}));
+
+function openGrading(g) {
+  gr.open = structuredClone(g);
+  gr.dirty = false;
+  drawEditor();
+  scrollTo(0, 0);
+}
+function closeGrading() {
+  if (gr.dirty && !confirm('Leave this grading sheet without saving your changes?')) return;
+  gr.open = null;
+  gr.dirty = false;
+  drawList();
+  scrollTo(0, 0);
+}
+$('#gr-back').addEventListener('click', closeGrading);
+addEventListener('beforeunload', e => { if (gradingsDirty()) e.preventDefault(); });
+
+// ---- one grading sheet ----
+function drawEditor() {
+  const g = gr.open;
+  $('#gr-list-view').hidden = true;
+  $('#gr-edit').hidden = false;
+  const f = $('#gr-form');
+  for (const k of ['date', 'title', 'grades', 'examiner', 'assistant']) if (document.activeElement !== f[k]) f[k].value = g[k] || '';
+  f.type.value = g.type === 'mock' ? 'mock' : 'final';
+  if (document.activeElement !== $('#gr-overall')) $('#gr-overall').value = g.overall || '';
+  $('#gr-title').textContent = g.title || (g.id ? 'Grading' : 'New grading');
+  $('#gr-delete').hidden = !g.id;
+  drawRows();
+  drawStatus();
+}
+function drawStatus() {
+  $('#gr-status').textContent = gr.dirty ? 'Unsaved changes' : gr.open.id ? 'Saved' : '';
+  $('#gr-save').disabled = !gr.dirty;
+}
+function markDirty() { gr.dirty = true; drawStatus(); }
+
+function rowHTML(r, i) {
+  const s = r.uid && students().find(x => x.id === r.uid);
+  const avg = average(r);
+  return `<tr data-i="${i}">
+    <td data-th="Student" class="gr-name">
+      ${r.uid ? `<b>${esc(r.name)}</b>${s ? `<small>Now: ${esc(GRADES[s.grade] || 'No belt')}</small>` : ''}`
+        : `<input data-f="name" value="${esc(r.name || '')}" maxlength="80" placeholder="Student’s name" aria-label="Student’s name">`}
+      <label class="gr-target"><span>Grading for</span><select data-f="target"><option value="">—</option>${Object.entries(GRADES).filter(([k]) => k !== 'none').map(([k, v]) => `<option value="${k}"${r.target === k ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+    </td>
+    ${AREAS.map(a => {
+      const v = num(r[a.key]);
+      return `<td data-th="${a.short}" class="gr-s"><input class="gr-score ${band(v)}" data-f="${a.key}" type="number" inputmode="decimal" min="0" max="5" step="0.5" value="${v === null ? '' : v}" aria-label="${esc(a.label)} mark${r.name ? ' for ' + esc(r.name) : ''}, out of 5"></td>`;
+    }).join('')}
+    <td data-th="Average" class="gr-avg"><span class="${band(avg)}">${fmt(avg)}</span></td>
+    <td data-th="Result"><select class="gr-result r-${esc(r.result || 'none')}" data-f="result" aria-label="Result"><option value="">—</option>${Object.entries(RESULTS).map(([k, v]) => `<option value="${k}"${r.result === k ? ' selected' : ''}>${v}</option>`).join('')}</select></td>
+    <td data-th="Comments" class="gr-comments"><textarea data-f="comments" rows="2" maxlength="600" placeholder="Comments for the student">${esc(r.comments || '')}</textarea></td>
+    <td data-th="More" class="gr-more"><input data-f="attendance" maxlength="40" value="${esc(r.attendance || '')}" placeholder="Attendance" aria-label="Attendance"><input data-f="time" maxlength="40" value="${esc(r.time || '')}" placeholder="Grading time" aria-label="Grading time"></td>
+    <td class="gr-del no-print"><button type="button" class="linkish danger" data-grdel="${i}" aria-label="Remove ${esc(r.name || 'this student')} from the sheet" title="Remove from the sheet">×</button></td>
+  </tr>`;
+}
+function drawRows() {
+  const rows = gr.open.rows;
+  const counts = resultCounts(rows);
+  $('#gr-count').textContent = `· ${rows.length}${counts.length ? ' · ' + counts.map(([k, n]) => `${n} ${RESULTS[k].toLowerCase()}`).join(', ') : ''}`;
+  $('#gr-rows').innerHTML = rows.length ? rows.map(rowHTML).join('')
+    : '<tr><td colspan="11" class="muted">No students on this sheet yet. Add them below.</td></tr>';
+  const taken = new Set(rows.map(r => r.uid).filter(Boolean));
+  $('#gr-add-student').innerHTML = '<option value="">Choose a student…</option>'
+    + students().filter(s => !taken.has(s.id)).sort((a, b) => (a.name || '').localeCompare(b.name || ''))
+      .map(s => `<option value="${esc(s.id)}">${esc(s.name)} · ${esc(GRADES[s.grade] || 'No belt')}</option>`).join('')
+    + '<option value="__other">Someone not in the app…</option>';
+}
+
+$('#gr-rows').addEventListener('input', e => {
+  const tr = e.target.closest('tr[data-i]');
+  const f = e.target.dataset.f;
+  if (!tr || !f) return;
+  const row = gr.open.rows[Number(tr.dataset.i)];
+  if (AREAS.some(a => a.key === f)) {
+    const raw = e.target.value.trim();
+    const v = raw === '' ? null : Math.min(5, Math.max(0, Number(raw)));
+    row[f] = Number.isNaN(v) ? null : v;
+    e.target.className = 'gr-score ' + band(row[f]);
+    const avg = average(row);
+    $('.gr-avg', tr).innerHTML = `<span class="${band(avg)}">${fmt(avg)}</span>`;
+  } else {
+    row[f] = e.target.value;
+    if (f === 'result') { e.target.className = 'gr-result r-' + (row.result || 'none'); drawRowsCount(); }
+  }
+  markDirty();
+});
+$('#gr-rows').addEventListener('change', e => { if (e.target.dataset.f === 'result' || e.target.dataset.f === 'target') e.target.dispatchEvent(new Event('input', { bubbles: true })); });
+function drawRowsCount() {
+  const rows = gr.open.rows;
+  const counts = resultCounts(rows);
+  $('#gr-count').textContent = `· ${rows.length}${counts.length ? ' · ' + counts.map(([k, n]) => `${n} ${RESULTS[k].toLowerCase()}`).join(', ') : ''}`;
+}
+$('#gr-rows').addEventListener('click', e => {
+  const b = e.target.closest('[data-grdel]');
+  if (!b) return;
+  const r = gr.open.rows[Number(b.dataset.grdel)];
+  if (!confirm(`Remove ${r.name || 'this student'} from the sheet?`)) return;
+  gr.open.rows.splice(Number(b.dataset.grdel), 1);
+  drawRows();
+  markDirty();
+});
+$('#gr-add').addEventListener('click', () => {
+  const v = $('#gr-add-student').value;
+  if (!v) return toast('Choose a student to add', 'bad');
+  const s = v !== '__other' && students().find(x => x.id === v);
+  gr.open.rows.push({ uid: s ? s.id : '', name: s ? s.name : '', target: '', result: '', comments: '', attendance: '', time: '' });
+  drawRows();
+  markDirty();
+  const last = $('#gr-rows tr:last-child');
+  const focus = last && ($('input[data-f=name]', last) || $('input.gr-score', last));
+  if (focus) focus.focus();
+});
+$('#gr-form').addEventListener('input', e => {
+  const f = e.target.name;
+  if (!f) return;
+  gr.open[f] = e.target.value;
+  if (f === 'title') $('#gr-title').textContent = e.target.value || 'Grading';
+  markDirty();
+});
+$('#gr-form').addEventListener('submit', e => e.preventDefault());
+$('#gr-overall').addEventListener('input', e => { gr.open.overall = e.target.value; markDirty(); });
+
+$('#gr-save').addEventListener('click', e => busy(e.currentTarget, async () => {
+  const g = gr.open;
+  if (!g.date) { toast('Please put the date of the grading', 'bad'); $('#gr-form').date.focus(); return; }
+  const rows = g.rows
+    .map(r => ({ ...r, name: (r.name || '').trim() }))
+    .filter(r => r.name || AREAS.some(a => num(r[a.key]) !== null) || r.comments);
+  if (rows.some(r => !r.name)) { toast('Please put a name for every student on the sheet', 'bad'); return; }
+  const data = {
+    date: g.date, title: (g.title || '').trim(), grades: (g.grades || '').trim(), type: g.type === 'mock' ? 'mock' : 'final',
+    examiner: (g.examiner || '').trim(), assistant: (g.assistant || '').trim(), overall: (g.overall || '').trim(),
+    rows: rows.map(r => ({
+      uid: r.uid || '', name: r.name, target: r.target || '', result: r.result || '', comments: (r.comments || '').trim(),
+      attendance: (r.attendance || '').trim(), time: (r.time || '').trim(),
+      ...Object.fromEntries(AREAS.map(a => [a.key, num(r[a.key])])),
+    })),
+  };
+  try {
+    const id = await ctx.api().saveGrading(g.id || null, data);
+    gr.open = { ...data, id };
+    gr.dirty = false;
+    drawEditor();
+    toast('Grading sheet saved');
+  } catch (err) { toast(errorText(err), 'bad'); }
+}));
+$('#gr-delete').addEventListener('click', async () => {
+  const g = gr.open;
+  if (!g.id || !confirm(`Delete the grading sheet “${g.title || 'Grading'}” for everyone? This can’t be undone.`)) return;
+  try {
+    await ctx.api().deleteGrading(g.id);
+    gr.open = null; gr.dirty = false;
+    drawList();
+    toast('Grading sheet deleted');
+  } catch (err) { toast(errorText(err), 'bad'); }
+});
+// Print the sheet (landscape), with the guidelines shown.
+$('#gr-print').addEventListener('click', () => print());
+// Printing (button or the browser's own Print): show the guidelines and let comments grow to fit.
+let guideWas = false;
+addEventListener('beforeprint', () => {
+  if ($('#gr-edit').hidden) return;
+  guideWas = $('.gr-guide').open;
+  $('.gr-guide').open = true;
+  // Textareas can't grow on paper, so print each one's text as plain text instead.
+  document.querySelectorAll('#gr-edit .gr-print-text').forEach(d => d.remove());
+  document.querySelectorAll('#gr-edit textarea').forEach(t => {
+    const d = document.createElement('div');
+    d.className = 'gr-print-text';
+    d.textContent = t.value;
+    t.after(d);
+  });
+});
+addEventListener('afterprint', () => {
+  if ($('#gr-edit').hidden) return;
+  $('.gr-guide').open = guideWas;
+  document.querySelectorAll('#gr-edit .gr-print-text').forEach(d => d.remove());
+});
+
+// ---- importing the Excel grading sheet ----
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+function parseDate(text) {
+  const m = /(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3})[a-z]*\.?\s+(\d{4})/.exec(text || '');
+  if (!m || MONTHS.indexOf(m[2].toLowerCase()) < 0) return '';
+  const p = n => String(n).padStart(2, '0');
+  return `${m[3]}-${p(MONTHS.indexOf(m[2].toLowerCase()) + 1)}-${p(m[1])}`;
+}
+const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
+
+// One sheet of the workbook → a grading, or null if it has no students on it.
+export function parseSheet({ name, rows }) {
+  const text = (r, c) => clean((rows[r] || [])[c]);
+  const width = r => (rows[r] || []).length;
+  const find = re => {
+    for (let r = 0; r < rows.length; r++) for (let c = 0; c < width(r); c++) if (re.test(text(r, c))) return [r, c];
+    return null;
+  };
+  const after = at => { if (!at) return ''; for (let c = at[1] + 1; c < width(at[0]); c++) if (text(at[0], c)) return text(at[0], c); return ''; };
+  const head = find(/name\(s\)|student.*name/i);
+  if (!head) return null;
+  const hr = head[0];
+  const lr = hr + 1; // the group labels: Kihon …, Kihon Kicks, Kata, Kumite, Supplementary, Result
+  const colOf = (r, re) => { for (let c = 0; c < width(r); c++) if (re.test(text(r, c))) return c; return -1; };
+  const resultC = colOf(lr, /result/i);
+  const commentsC = colOf(hr, /comment/i);
+  const attendanceC = colOf(hr, /attendance/i);
+  const timeC = colOf(hr, /time/i);
+  const area = [];
+  let cur = null;
+  for (let c = 0; c < (resultC > 0 ? resultC : Math.max(width(lr), width(hr))); c++) {
+    const l = text(lr, c);
+    if (l) cur = /kick/i.test(l) ? 'kicks' : /kihon/i.test(l) ? 'kihon' : /kata/i.test(l) ? 'kata' : /kumite/i.test(l) ? 'kumite' : /supp/i.test(l) ? 'supp' : null;
+    area[c] = cur;
+  }
+  const out = [];
+  for (let r = lr + 1; r < rows.length; r++) {
+    if (find(/results guidelines/i) && r >= find(/results guidelines/i)[0]) break;
+    let name = '';
+    for (let c = head[1]; c <= head[1] + 1; c++) { const v = (rows[r] || [])[c]; if (typeof v === 'string' && clean(v)) { name = clean(v); break; } }
+    if (!name) continue;
+    const row = { uid: '', name, target: '', comments: '', attendance: '', time: '' };
+    AREAS.forEach(a => {
+      row[a.key] = null;
+      for (let c = 0; c < area.length; c++) {
+        const v = (rows[r] || [])[c];
+        if (area[c] === a.key && typeof v === 'number') { row[a.key] = v; break; }
+      }
+    });
+    const res = text(r, resultC).toUpperCase();
+    row.result = RESULTS[res] ? res : { PASS: 'P', MERIT: 'M', DISTINCTION: 'D', FAIL: 'F' }[res] || '';
+    if (commentsC >= 0) row.comments = text(r, commentsC);
+    if (attendanceC >= 0) row.attendance = text(r, attendanceC);
+    if (timeC >= 0) row.time = text(r, timeC);
+    out.push(row);
+  }
+  if (!out.length) return null;
+  const typeAt = find(/type of grading/i);
+  const overallAt = find(/overall comments/i);
+  const overall = [];
+  if (overallAt) for (let r = overallAt[0] + 1; r < rows.length; r++) if (text(r, overallAt[1])) overall.push(text(r, overallAt[1]));
+  const dateAt = find(/^date\b/i);
+  return {
+    date: parseDate(dateAt ? text(dateAt[0], dateAt[1]) + ' ' + after(dateAt) : ''),
+    title: clean(name),
+    grades: typeAt ? text(typeAt[0], typeAt[1]).replace(/\s*-?\s*type of grading:?\s*$/i, '').replace(/\s-\s/g, ' – ') : '',
+    type: /mock/i.test(after(typeAt)) ? 'mock' : 'final',
+    examiner: after(find(/grading examiner/i)),
+    assistant: after(find(/assistant examiner/i)),
+    overall: overall.join('\n'),
+    rows: out,
+  };
+}
+// Link each imported name to the student's account when the names match.
+function linkStudents(g) {
+  const key = s => clean(s).toLowerCase();
+  const byName = new Map(students().map(s => [key(s.name), s]));
+  g.rows.forEach(r => { const s = byName.get(key(r.name)); if (s) { r.uid = s.id; r.name = s.name; } });
+  return g;
+}
+$('#gr-import').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  let found;
+  try {
+    found = (await readXlsx(file)).map(parseSheet).filter(Boolean).map(linkStudents);
+  } catch (err) {
+    console.warn(err);
+    return toast('Couldn’t read that file. Please choose the Excel (.xlsx) grading sheet.', 'bad');
+  }
+  if (!found.length) return toast('No students found in that spreadsheet.', 'bad');
+  const lines = found.map(g => {
+    const linked = g.rows.filter(r => r.uid).length;
+    const again = gr.list.some(x => x.date === g.date && x.title === g.title) ? ' (you already have this one: it will be added again)' : '';
+    return `• ${g.title}: ${g.rows.length} student${g.rows.length === 1 ? '' : 's'}${g.date ? ', ' + dateOf(g.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : ''}, ${linked} matched to their app account${again}`;
+  });
+  if (!confirm(`Import ${found.length === 1 ? 'this grading sheet' : `these ${found.length} grading sheets`}?\n\n${lines.join('\n')}`)) return;
+  try {
+    let first = null;
+    for (const g of found) { const id = await ctx.api().saveGrading(null, g); if (!first) first = { ...g, id }; }
+    toast(found.length === 1 ? 'Grading sheet imported' : `${found.length} grading sheets imported`);
+    openGrading(first);
+  } catch (err) { toast(errorText(err), 'bad'); }
+});
