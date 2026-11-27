@@ -361,6 +361,10 @@
       </div>
       <p class="muted fine">Each grading has a record sheet with every student’s marks out of 5, their result and comments. Only Sensei can see these. <b>Import from Excel</b> reads your grading spreadsheet on this device; the file isn’t uploaded.</p>
       <div class="gr-list" id="gr-list"></div>
+      <details class="card gr-syllabus" open>
+        <summary>Syllabus by grade</summary>
+        <div class="syl"></div>
+      </details>
     </div>
 
     <div id="gr-edit" hidden>
@@ -391,7 +395,7 @@
       <label class="card stack gr-overall">Overall comments from the grading examiner<textarea id="gr-overall" rows="4" maxlength="3000"></textarea></label>
 
       <details class="card gr-guide">
-        <summary>Results guidelines and what’s marked</summary>
+        <summary>Results guidelines and syllabus by grade</summary>
         <ul class="plain">
           <li><span class="tag r-CP">Conditional pass</span> A basic understanding of their syllabus, but they <b>cannot</b> fairly demonstrate 50% of their techniques.</li>
           <li><span class="tag r-P">Pass</span> A basic understanding of their syllabus, and they can fairly demonstrate 70% of their techniques.</li>
@@ -399,13 +403,8 @@
           <li><span class="tag r-D">Distinction</span> An <b>excellent</b> understanding of their syllabus, and they can <b>comprehensively</b> demonstrate 80% of their techniques.</li>
         </ul>
         <p class="fine"><b>Standard expected:</b> Beginners (white to red) = Pass · Intermediate (yellow to purple stripe) = Merit · Advanced (all brown belts) = Distinction · Yudansha (all black belts) = Yudansha standard.</p>
-        <dl class="gr-areas">
-          <dt>Kihon</dt><dd>Kihon or kihon combinations: Oi Zuki / Sanbon Zuki, Gyaku Zuki / Kizami Zuki, Age Uke, Ude Uke, Uchi Uke, Gedan Barai, Shuto Uke, Kakiwake Uke and Haiwan Uke combinations.</dd>
-          <dt>Kicks</dt><dd>Mae Geri / Ren Mae Geri, Keage Geri, Mawashi and Kekomi Geri, Mikazuki and Ushiro Geri.</dd>
-          <dt>Kata</dt><dd>Taikyoku Shodan / Sandan, Heian Shodan to Godan, Tekki Shodan, Bassai Dai / Kanku Dai, and optional kata.</dd>
-          <dt>Kumite</dt><dd>Gohon, Sanbon and Kihon Ippon Kumite (set kumite), set kumite in Jiyu form, and Jiyu Kumite.</dd>
-          <dt>Supp.</dt><dd>Stances and terminology, etiquette and spirit, theory.</dd>
-        </dl>
+        <h3 class="gr-syl-title">Syllabus by grade</h3>
+        <div class="syl"></div>
       </details>
       <p class="row-actions no-print"><button class="linkish danger" id="gr-delete" type="button">Delete this grading sheet</button></p>
     </div>

@@ -15,9 +15,61 @@ export const AREAS = [
 export const RESULTS = { CP: 'Conditional pass', P: 'Pass', M: 'Merit', D: 'Distinction', F: 'Fail' };
 
 let ctx; // { api: () => api, students: () => [...], savedName: () => '' }
+
+// The syllabus from the grading sheet's headings, coloured as on the sheet: each technique (or part
+// of one) is in the colour of the belt it belongs to. [belt, text] pieces, in the sheet's order.
+export const BELT_COLOURS = { red: 'Red', orange: 'Orange', yellow: 'Yellow', green: 'Green', purple: 'Purple', brown: 'Brown', black: 'Black', all: 'All grades' };
+export const SYLLABUS = [
+  { area: 'Kihon', note: 'Kihon or kihon combinations', items: [
+    [['red', 'Oi '], ['orange', 'Zuki'], ['green', ' / Sanbon'], ['purple', ' Zuki']],
+    [['red', 'Gy'], ['orange', 'aku'], ['red', ' '], ['yellow', 'Zuki'], ['green', ' / Kizami '], ['purple', 'Zuki']],
+    [['red', 'Age '], ['orange', 'Uke / '], ['purple', 'front-leg Mae Geri / '], ['yellow', 'Gyaku '], ['green', 'Zuki']],
+    [['red', 'Ude Uke'], ['purple', ' / Empi in Kiba Dachi / Uraken'], ['green', ' (Gyaku Zuki)']],
+    [['red', 'Uchi Uke'], ['purple', ' / Kizami Zuki Jodan'], ['green', ' / Gyaku Zuki']],
+    [['red', 'Gedan Barai'], ['yellow', ' / Gyaku Zuki']],
+    [['orange', 'Shuto Uke in Kokutsu Dachi / '], ['purple', 'front-leg Mae Geri'], ['green', ' / Nukite in Zenkutsu Dachi']],
+    [['purple', 'Kakiwake Uke (forward), '], ['green', 'Haiwan Uke (back)']],
+  ] },
+  { area: 'Kicks', note: 'Kihon kicks', items: [
+    [['red', 'Mae'], ['green', ' Geri / '], ['purple', 'Ren Mae Geri']],
+    [['red', 'Keage Geri']],
+    [['orange', 'Mawashi & Kekomi Geri']],
+    [['brown', 'Mikazuki & Ushiro Geri']],
+  ] },
+  { area: 'Kata', items: [
+    [['red', 'Taikyoku Shodan / '], ['orange', 'Sandan & Heian Shodan'], ['yellow', ' / Nidan'], ['green', ' / Sandan / '], ['purple', 'Yondan / '], ['brown', 'Godan, Tekki Shodan, Bassai Dai'], ['black', ' / Kanku Dai, optional kata']],
+  ] },
+  { area: 'Kumite', items: [
+    [['red', 'Gohon'], ['orange', ' / Sanbon / '], ['yellow', 'Kihon '], ['purple', 'or Kaeshi '], ['green', 'Ippon'], ['yellow', ' Kumite']],
+    [['yellow', 'Kihon Ippon Kumite ('], ['green', 'set kumite) – Jodan 1–3, '], ['purple', '1–5,'], ['green', ' Chudan 1–3,'], ['purple', ' 1–5, '], ['brown', 'Gedan 1–6, Kekomi / Mawashi 1–3']],
+    [['brown', 'Set kumite in Jiyu form & Jiyu Kumite']],
+  ] },
+  { area: 'Supplementary', items: [
+    [['all', 'Stances & terminology']],
+    [['all', 'Etiquette & spirit']],
+    [['all', 'Theory']],
+  ] },
+];
+export function syllabusHTML() {
+  return `<div class="syl-key" role="group" aria-label="Show one belt’s syllabus">${Object.entries(BELT_COLOURS).map(([k, v]) =>
+    `<button type="button" class="syl-belt" data-sylbelt="${k}" aria-pressed="false"><span class="syl-dot b-${k}"></span>${v}</button>`).join('')}</div>
+    <dl class="syl-areas">${SYLLABUS.map(g => `<dt>${g.area}${g.note ? `<small>${g.note}</small>` : ''}</dt><dd><ul>${g.items.map(it =>
+      `<li>${it.map(([b, t]) => `<span class="syl-t b-${b}">${esc(t)}</span>`).join('')}</li>`).join('')}</ul></dd>`).join('')}</dl>
+    <p class="muted fine">As on the grading sheet: each technique is in the colour of the belt it’s for. Tap a belt to show only its syllabus.</p>`;
+}
+// Tapping a belt in the key fades everything else (tap it again to show all).
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-sylbelt]');
+  if (!b) return;
+  const box = b.closest('.syl');
+  const on = b.getAttribute('aria-pressed') !== 'true';
+  box.querySelectorAll('[data-sylbelt]').forEach(x => x.setAttribute('aria-pressed', String(on && x === b)));
+  box.querySelectorAll('.syl-t').forEach(t => t.classList.toggle('is-dim', on && !t.classList.contains('b-' + b.dataset.sylbelt)));
+});
 const gr = { list: [], open: null, dirty: false };
 
 export function setupGradings(c) { ctx = c; }
+document.querySelectorAll('.syl').forEach(el => { el.innerHTML = syllabusHTML(); });
 export const gradingsDirty = () => !!(gr.open && gr.dirty);
 export function setGradings(list) {
   gr.list = list;
