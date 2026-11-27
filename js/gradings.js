@@ -119,9 +119,17 @@ $('#gr-list').addEventListener('click', e => {
   const g = b && gr.list.find(x => x.id === b.dataset.gropen);
   if (g) openGrading(g);
 });
-$('#gr-new').addEventListener('click', () => openGrading({
-  date: todayKey(), title: '', grades: '', type: 'final', examiner: ctx.savedName(), assistant: '', overall: '', rows: [],
-}));
+// A student's row on a sheet, ready for marks.
+const blankRow = s => ({ uid: s ? s.id : '', name: s ? s.name : '', target: '', result: '', comments: '', attendance: '', time: '' });
+const byName = list => [...list].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+// A new sheet starts with every student on it, so Sensei only fills in the marks.
+$('#gr-new').addEventListener('click', () => {
+  openGrading({
+    date: todayKey(), title: '', grades: '', type: 'final', examiner: ctx.savedName(), assistant: '', overall: '',
+    rows: byName(students()).map(blankRow),
+  });
+  if (gr.open.rows.length) markDirty();
+});
 
 function openGrading(g) {
   gr.open = structuredClone(g);
@@ -229,12 +237,22 @@ $('#gr-add').addEventListener('click', () => {
   const v = $('#gr-add-student').value;
   if (!v) return toast('Choose a student to add', 'bad');
   const s = v !== '__other' && students().find(x => x.id === v);
-  gr.open.rows.push({ uid: s ? s.id : '', name: s ? s.name : '', target: '', result: '', comments: '', attendance: '', time: '' });
+  gr.open.rows.push(blankRow(s));
   drawRows();
   markDirty();
   const last = $('#gr-rows tr:last-child');
   const focus = last && ($('input[data-f=name]', last) || $('input.gr-score', last));
   if (focus) focus.focus();
+});
+// Add every student who isn't on the sheet yet (e.g. on an imported or older sheet).
+$('#gr-add-all').addEventListener('click', () => {
+  const taken = new Set(gr.open.rows.map(r => r.uid).filter(Boolean));
+  const missing = byName(students().filter(s => !taken.has(s.id)));
+  if (!missing.length) return toast('Everyone is already on this sheet');
+  gr.open.rows.push(...missing.map(blankRow));
+  drawRows();
+  markDirty();
+  toast(`${missing.length} student${missing.length === 1 ? '' : 's'} added`);
 });
 $('#gr-form').addEventListener('input', e => {
   const f = e.target.name;
@@ -269,7 +287,7 @@ $('#gr-save').addEventListener('click', e => busy(e.currentTarget, async () => {
     drawEditor();
     toast('Grading sheet saved');
   } catch (err) { toast(errorText(err), 'bad'); }
-}));
+}).then(() => { if (gr.open) drawStatus(); }));
 $('#gr-delete').addEventListener('click', async () => {
   const g = gr.open;
   if (!g.id || !confirm(`Delete the grading sheet “${g.title || 'Grading'}” for everyone? This can’t be undone.`)) return;

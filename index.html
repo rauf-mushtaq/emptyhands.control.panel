@@ -390,12 +390,18 @@
         <label class="sr-only" for="gr-add-student">Add a student</label>
         <select id="gr-add-student"></select>
         <button class="btn btn--ghost btn--sm" id="gr-add" type="button">Add to sheet</button>
+        <button class="btn btn--ghost btn--sm" id="gr-add-all" type="button">Add all students</button>
       </div>
+
+      <details class="card gr-syllabus" open>
+        <summary>Syllabus by grade</summary>
+        <div class="syl"></div>
+      </details>
 
       <label class="card stack gr-overall">Overall comments from the grading examiner<textarea id="gr-overall" rows="4" maxlength="3000"></textarea></label>
 
       <details class="card gr-guide">
-        <summary>Results guidelines and syllabus by grade</summary>
+        <summary>Results guidelines</summary>
         <ul class="plain">
           <li><span class="tag r-CP">Conditional pass</span> A basic understanding of their syllabus, but they <b>cannot</b> fairly demonstrate 50% of their techniques.</li>
           <li><span class="tag r-P">Pass</span> A basic understanding of their syllabus, and they can fairly demonstrate 70% of their techniques.</li>
@@ -403,8 +409,6 @@
           <li><span class="tag r-D">Distinction</span> An <b>excellent</b> understanding of their syllabus, and they can <b>comprehensively</b> demonstrate 80% of their techniques.</li>
         </ul>
         <p class="fine"><b>Standard expected:</b> Beginners (white to red) = Pass · Intermediate (yellow to purple stripe) = Merit · Advanced (all brown belts) = Distinction · Yudansha (all black belts) = Yudansha standard.</p>
-        <h3 class="gr-syl-title">Syllabus by grade</h3>
-        <div class="syl"></div>
       </details>
       <p class="row-actions no-print"><button class="linkish danger" id="gr-delete" type="button">Delete this grading sheet</button></p>
     </div>
