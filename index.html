@@ -359,7 +359,7 @@
           <button class="btn btn--seal btn--sm" id="gr-new" type="button">New grading</button>
         </div>
       </div>
-      <p class="muted fine">Each grading has a record sheet with every student’s marks out of 5, their result and comments. Only Sensei can see these. <b>Import from Excel</b> reads your grading spreadsheet on this device; the file isn’t uploaded.</p>
+      <p class="muted fine">Each grading has a record sheet with every student’s marks out of 4, their result and comments. Only Sensei can see these. <b>Import from Excel</b> reads your grading spreadsheet on this device; the file isn’t uploaded.</p>
       <div class="gr-list" id="gr-list"></div>
       <details class="card gr-syllabus" open>
         <summary>Syllabus by grade</summary>
@@ -381,7 +381,7 @@
         <label>Assistant examiner<input name="assistant" maxlength="80"></label>
       </form>
 
-      <div class="card-head"><h2>Students <small id="gr-count"></small></h2><span class="muted fine">Marks out of 5</span></div>
+      <div class="card-head"><h2>Students <small id="gr-count"></small></h2><span class="muted fine">Marks out of 4</span></div>
       <p class="gr-mins fine"><b>Minimum mark in each area:</b> <span>White to orange <b>2.5</b></span> <span>Yellow to green <b>3</b></span> <span>Purple to brown <b>3.5</b></span> <span>Brown stripes and above <b>3.5</b></span> <span>Black belt and Nidan <b>4</b></span> <span class="muted">Green meets the minimum for the belt they’re grading for, red is below it.</span></p>
       <div class="table-wrap"><table class="students gr-table">
         <thead><tr><th>Student</th><th>Kihon</th><th>Kicks</th><th>Kata</th><th>Kumite</th><th>Supp.</th><th>Average</th><th>Result</th><th>Comments</th><th>More</th><th class="no-print"><span class="sr-only">Remove</span></th></tr></thead>
@@ -393,6 +393,11 @@
         <button class="btn btn--ghost btn--sm" id="gr-add" type="button">Add to sheet</button>
         <button class="btn btn--ghost btn--sm" id="gr-add-all" type="button">Add all students</button>
       </div>
+
+      <section class="card gr-share no-print" id="gr-share">
+        <div><h2>Results for students</h2><p class="muted fine" id="gr-share-status"></p></div>
+        <div class="row-actions"><button class="btn btn--seal btn--sm" id="gr-share-btn" type="button">Share results with students</button><button class="linkish danger" id="gr-unshare" type="button" hidden>Stop sharing</button></div>
+      </section>
 
       <details class="card gr-syllabus" open>
         <summary>Syllabus by grade</summary>

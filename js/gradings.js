@@ -1,4 +1,4 @@
-// Grading record sheets (Sensei panel): one sheet per grading, with each student's marks out of 5
+// Grading record sheets (Sensei panel): one sheet per grading, with each student's marks out of 4
 // for Kihon, Kihon kicks, Kata, Kumite and Supplementary, their result and comments. Sensei can
 // start a new sheet, edit any sheet, or import the Excel grading sheet (read in the browser).
 import { $, esc, GRADES, toast, busy, todayKey, dateOf } from './common.js';
@@ -135,7 +135,7 @@ const average = r => {
   const v = AREAS.map(a => num(r[a.key])).filter(x => x !== null);
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
 };
-// The lowest mark (out of 5) a student should get in each area, by the belt they're grading for:
+// The lowest mark (out of 4) a student should get in each area, by the belt they're grading for:
 // white to orange 2.5, yellow to green 3, purple to brown 3.5, brown stripes 3.5, black belt 4.
 export const MINIMUM = { none: 2.5, red: 2.5, orange: 2.5, yellow: 3, green: 3, purple: 3.5, purple1: 3.5, brown: 3.5, brown1: 3.5, brown2: 3.5, dan: 4, nidan: 4 };
 export const MINIMUM_BANDS = [['White to orange', 2.5], ['Yellow to green', 3], ['Purple to brown', 3.5], ['Brown stripes and above', 3.5], ['Black belt and Nidan', 4]];
@@ -147,7 +147,8 @@ const rowBelt = r => r.target || (r.uid ? nextBelt((students().find(x => x.id ==
 const minFor = r => { const b = rowBelt(r); return b in MINIMUM ? MINIMUM[b] : null; };
 // Green when a mark meets the minimum for the student's grade, red when it's below.
 const band = (v, min) => (v === null || min === null ? '' : v >= min ? 's-hi' : 's-lo');
-const MARK = v => Math.round(Math.min(5, Math.max(0, v)) * 2) / 2; // out of 5, in halves
+export const MAX_MARK = 4;
+const MARK = v => Math.round(Math.min(MAX_MARK, Math.max(0, v)) * 2) / 2; // out of 4, in halves
 const fmt = v => (v === null ? '—' : (Math.round(v * 10) / 10).toString());
 const monthDay = key => {
   if (!key) return { d: '?', m: 'No date' };
@@ -217,6 +218,7 @@ function drawEditor() {
   if (document.activeElement !== $('#gr-overall')) $('#gr-overall').value = g.overall || '';
   $('#gr-title').textContent = g.title || (g.id ? 'Grading' : 'New grading');
   $('#gr-delete').hidden = !g.id;
+  drawShare();
   drawRows();
   drawStatus();
 }
@@ -239,7 +241,7 @@ function rowHTML(r, i) {
     </td>
     ${AREAS.map(a => {
       const v = num(r[a.key]);
-      return `<td data-th="${a.short}" class="gr-s"><input class="gr-score ${band(v, min)}" data-f="${a.key}" type="number" inputmode="decimal" min="0" max="5" step="0.5" value="${v === null ? '' : v}" aria-label="${esc(a.label)} mark${r.name ? ' for ' + esc(r.name) : ''}, out of 5"></td>`;
+      return `<td data-th="${a.short}" class="gr-s"><input class="gr-score ${band(v, min)}" data-f="${a.key}" type="number" inputmode="decimal" min="0" max="4" step="0.5" value="${v === null ? '' : v}" aria-label="${esc(a.label)} mark${r.name ? ' for ' + esc(r.name) : ''}, out of 4"></td>`;
     }).join('')}
     <td data-th="Average" class="gr-avg">${avgHTML(r, avg, min)}</td>
     <td data-th="Result"><select class="gr-result r-${esc(r.result || 'none')}" data-f="result" aria-label="Result"><option value="">—</option>${Object.entries(RESULTS).map(([k, v]) => `<option value="${k}"${r.result === k ? ' selected' : ''}>${v}</option>`).join('')}</select></td>
@@ -293,7 +295,9 @@ $('#gr-rows').addEventListener('input', e => {
   if (!tr || !f) return;
   const row = gr.open.rows[Number(tr.dataset.i)];
   if (AREAS.some(a => a.key === f)) {
-    const raw = e.target.value.trim();
+    let raw = e.target.value.trim();
+    // Marks can't go above 4: anything higher is put back to 4 as it's typed.
+    if (raw !== '' && Number(raw) > MAX_MARK) { e.target.value = raw = String(MAX_MARK); toast('Marks are out of 4, so the highest is 4'); }
     const v = raw === '' ? NaN : Number(raw);
     row[f] = Number.isNaN(v) ? null : MARK(v);
     paintRow(tr, row);
@@ -309,7 +313,7 @@ $('#gr-rows').addEventListener('change', e => {
     const v = num(gr.open.rows[Number(e.target.closest('tr').dataset.i)][e.target.dataset.f]);
     const shown = v === null ? '' : String(v);
     if (e.target.value.trim() !== shown) {
-      if (e.target.value.trim() !== '') toast(`Marks are out of 5, in halves: saved as ${shown}`);
+      if (e.target.value.trim() !== '') toast(`Marks are out of 4, in halves: saved as ${shown}`);
       e.target.value = shown;
     }
   } if (e.target.dataset.f === 'result' || e.target.dataset.f === 'target') e.target.dispatchEvent(new Event('input', { bubbles: true })); });
@@ -358,13 +362,14 @@ $('#gr-form').addEventListener('input', e => {
 $('#gr-form').addEventListener('submit', e => e.preventDefault());
 $('#gr-overall').addEventListener('input', e => { gr.open.overall = e.target.value; markDirty(); });
 
-$('#gr-save').addEventListener('click', e => busy(e.currentTarget, async () => {
+// Saves the open sheet; if its results are shared, the students' copies are updated too.
+async function saveSheet(quiet) {
   const g = gr.open;
-  if (!g.date) { toast('Please put the date of the grading', 'bad'); $('#gr-form').date.focus(); return; }
+  if (!g.date) { toast('Please put the date of the grading', 'bad'); $('#gr-form').date.focus(); return false; }
   const rows = g.rows
     .map(r => ({ ...r, name: (r.name || '').trim() }))
     .filter(r => r.name || AREAS.some(a => num(r[a.key]) !== null) || r.comments);
-  if (rows.some(r => !r.name)) { toast('Please put a name for every student on the sheet', 'bad'); return; }
+  if (rows.some(r => !r.name)) { toast('Please put a name for every student on the sheet', 'bad'); return false; }
   const data = {
     date: g.date, title: (g.title || '').trim(), grades: (g.grades || '').trim(), type: g.type === 'mock' ? 'mock' : 'final',
     examiner: (g.examiner || '').trim(), assistant: (g.assistant || '').trim(), overall: (g.overall || '').trim(),
@@ -374,18 +379,67 @@ $('#gr-save').addEventListener('click', e => busy(e.currentTarget, async () => {
       ...Object.fromEntries(AREAS.map(a => [a.key, num(r[a.key])])),
     })),
   };
+  data.shared = !!g.shared;
+  data.sharedAt = g.sharedAt || 0;
   try {
     const id = await ctx.api().saveGrading(g.id || null, data);
     gr.open = { ...data, id };
+    if (data.shared) await ctx.api().shareResults(id, resultsFor(gr.open));
     gr.dirty = false;
     drawEditor();
-    toast('Grading sheet saved');
+    if (!quiet) toast(data.shared ? 'Saved, and students’ results updated' : 'Grading sheet saved');
+    return true;
+  } catch (err) { toast(errorText(err), 'bad'); return false; }
+}
+$('#gr-save').addEventListener('click', e => busy(e.currentTarget, () => saveSheet()).then(() => { if (gr.open) drawStatus(); }));
+
+// ---- sharing results with students ----
+// What each student sees in My gradings: only their own marks, result and comments.
+function resultsFor(g) {
+  return g.rows.filter(r => r.uid).map(r => ({
+    uid: r.uid, date: g.date, title: g.title || '', grades: g.grades || '', type: g.type,
+    belt: rowBelt(r), min: minFor(r), result: r.result || '', comments: r.comments || '', average: average(r),
+    marks: Object.fromEntries(AREAS.map(a => [a.key, num(r[a.key])])),
+  }));
+}
+function drawShare() {
+  const g = gr.open;
+  const linked = g.rows.filter(r => r.uid).length;
+  const notIn = g.rows.length - linked;
+  const when = g.sharedAt ? new Date(g.sharedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) : '';
+  $('#gr-share-status').textContent = g.shared
+    ? `Shared with ${linked} student${linked === 1 ? '' : 's'}${when ? ' on ' + when : ''}. They see their own marks, result and comments under My gradings, and changes you save update it.`
+    : `Not shared yet. When you share, each student sees only their own marks, result and comments under My gradings in their app.${notIn ? ` ${notIn} on this sheet ${notIn === 1 ? 'isn’t' : 'aren’t'} in the app, so ${notIn === 1 ? 'they won’t' : 'they won’t'} see it.` : ''}`;
+  $('#gr-share-btn').textContent = g.shared ? 'Update shared results' : 'Share results with students';
+  $('#gr-unshare').hidden = !g.shared;
+  $('#gr-share').classList.toggle('is-shared', !!g.shared);
+}
+$('#gr-share-btn').addEventListener('click', e => busy(e.currentTarget, async () => {
+  const g = gr.open;
+  const n = g.rows.filter(r => r.uid).length;
+  if (!n) return toast('No students on this sheet have the app, so there’s no one to share with.', 'bad');
+  if (!g.shared && !confirm(`Share these results with ${n} student${n === 1 ? '' : 's'}? Each one sees only their own marks, result and comments.`)) return;
+  const wasShared = g.shared;
+  g.shared = true;
+  g.sharedAt = Date.now();
+  if (!(await saveSheet(true))) { g.shared = wasShared; return; }
+  toast(`Results shared with ${n} student${n === 1 ? '' : 's'}`);
+}).then(() => { if (gr.open) { drawShare(); drawStatus(); } }));
+$('#gr-unshare').addEventListener('click', async () => {
+  const g = gr.open;
+  if (!confirm('Stop sharing these results? Students won’t see them in their app any more.')) return;
+  try {
+    await ctx.api().unshareResults(g.id);
+    g.shared = false;
+    g.sharedAt = 0;
+    if (await saveSheet(true)) toast('Results are no longer shared');
   } catch (err) { toast(errorText(err), 'bad'); }
-}).then(() => { if (gr.open) drawStatus(); }));
+});
 $('#gr-delete').addEventListener('click', async () => {
   const g = gr.open;
   if (!g.id || !confirm(`Delete the grading sheet “${g.title || 'Grading'}” for everyone? This can’t be undone.`)) return;
   try {
+    if (g.shared) await ctx.api().unshareResults(g.id);
     await ctx.api().deleteGrading(g.id);
     gr.open = null; gr.dirty = false;
     drawList();

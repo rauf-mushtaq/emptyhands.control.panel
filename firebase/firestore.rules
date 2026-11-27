@@ -216,6 +216,12 @@ service cloud.firestore {
       allow read, write: if isCoach();
     }
 
+    // Grading results Sensei shares: each student can read only their own (results/{gradingId}_{uid}).
+    match /results/{id} {
+      allow read: if isCoach() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow write: if isCoach();
+    }
+
     match /awards/{id} {
       allow read: if isCoach() || (signedIn() && resource.data.uid == request.auth.uid);
       allow create: if isCoach()
