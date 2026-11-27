@@ -20,7 +20,7 @@ function isFor(audience, p) {
   if (a === 'all') return true;
   if (DISCIPLINES.includes(a)) return (p.disciplines || []).includes(a);
   if (a === 'ilford' || a === 'epping') return p.dojo === a || p.dojo === 'both';
-  if (a === 'blackbelt') return p.grade === 'dan';
+  if (a === 'blackbelt') return p.grade === 'dan' || p.grade === 'nidan';
   return true;
 }
 
@@ -193,7 +193,7 @@ exports.classReminders = onSchedule({ schedule: '*/5 * * * *', timeZone: 'Europe
   const type = await todayType(db, now);
   // On black belt and grading days, a morning reminder.
   if ((type === 'blackbelt' || type === 'grading') && now.minutes >= 9 * 60 && now.minutes < 9 * 60 + 5 && await once(db, `${now.date}_${type}`)) {
-    if (type === 'blackbelt') await pushToStudents((id, p) => p.grade === 'dan' && wantsReminders(p), { title: 'Black belt class today', body: 'There’s a black belt class at the Epping dojo today. See the calendar for details.' }, { reminder: type }, 'calendar');
+    if (type === 'blackbelt') await pushToStudents((id, p) => (p.grade === 'dan' || p.grade === 'nidan') && wantsReminders(p), { title: 'Black belt class today', body: 'There’s a black belt class at the Epping dojo today. See the calendar for details.' }, { reminder: type }, 'calendar');
     else await pushToStudents((id, p) => (p.disciplines || []).includes('karate') && wantsReminders(p), { title: 'Grading today', body: 'It’s grading day today. Good luck! See the calendar for details.' }, { reminder: type }, 'calendar');
     return;
   }

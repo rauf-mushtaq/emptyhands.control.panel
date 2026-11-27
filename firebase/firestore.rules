@@ -33,7 +33,7 @@ service cloud.firestore {
       return ['all'].concat(p.get('disciplines', []))
         .concat(d == 'ilford' || d == 'both' ? ['ilford'] : [])
         .concat(d == 'epping' || d == 'both' ? ['epping'] : [])
-        .concat(p.get('grade', '') == 'dan' ? ['blackbelt'] : []);
+        .concat(p.get('grade', '') in ['dan', 'nidan'] ? ['blackbelt'] : []);
     }
 
     // What a student may put in their own profile.
@@ -43,7 +43,7 @@ service cloud.firestore {
         && d.get('phone', '') is string && d.get('phone', '').size() <= 40
         && d.disciplines is list && d.disciplines.size() <= 3 && d.disciplines.hasOnly(['karate', 'taichi', 'yoga'])
         && d.dojo in ['ilford', 'epping', 'both']
-        && d.grade in ['none', 'red', 'orange', 'yellow', 'green', 'purple', 'purple1', 'brown', 'brown1', 'brown2', 'dan'];
+        && d.grade in ['none', 'red', 'orange', 'yellow', 'green', 'purple', 'purple1', 'brown', 'brown1', 'brown2', 'dan', 'nidan'];
     }
 
     // Student profiles. A new sign-up is a join request (role 'pending') until a coach
