@@ -39,16 +39,20 @@ function headHTML(g, sub, kind = 'Grading record sheet') {
       </dl>
     </header>`;
 }
-// Rows per printed page: the marking sheet keeps room for a box per technique and the guidelines.
-const PER_PAGE = 13;
-const RESULTS_PER_PAGE = 14;
+// Rows per printed page. The marking sheet fits up to 22 rows on one A4 page by making the rows
+// shorter (7.4mm, down to 5.5mm); more than that carries on to a second page.
+const ROWS_ROOM = 114; // mm of the page left for rows, after the header, headings and key (measured, with a little spare)
+const MAX_ROWS = 22;
+const RESULTS_PER_PAGE = 18;
 // The marking sheet as A4 pages: the students, then at least two spare rows for anyone extra on the
-// day, filling the last page. Each page has the headings and the guidelines.
+// day (filling a short sheet to 16 rows). Each page has the headings and the key.
 export function paperPages(g) {
-  const total = Math.max(PER_PAGE, Math.ceil((g.rows.length + 2) / PER_PAGE) * PER_PAGE);
+  const total = Math.max(16, g.rows.length + 2);
   const list = [...g.rows, ...Array(total - g.rows.length).fill(null)];
+  const per = Math.min(MAX_ROWS, total);
+  const rowH = Math.min(7.4, Math.floor(ROWS_ROOM / per * 10) / 10);
   const pages = [];
-  for (let i = 0; i < list.length; i += PER_PAGE) pages.push(paperHTML(g, list.slice(i, i + PER_PAGE), i));
+  for (let i = 0; i < list.length; i += per) pages.push(paperHTML(g, list.slice(i, i + per), i, rowH));
   return pages;
 }
 export function resultsPages(g) {
@@ -56,7 +60,7 @@ export function resultsPages(g) {
   for (let i = 0; i < Math.max(1, g.rows.length); i += RESULTS_PER_PAGE) pages.push(resultsHTML(g, g.rows.slice(i, i + RESULTS_PER_PAGE), i));
   return pages;
 }
-export function paperHTML(g, list, offset = 0) {
+export function paperHTML(g, list, offset = 0, rowH = 7.4) {
   const heading = it => `<span class="vt"><span>${it.map(([b, t]) => `<span style="color:${PAPER_COLOURS[b]}">${esc(t)}</span>`).join('')}</span></span>`;
   const widths = (name, i) => name === 'Kata' ? 16 : name === 'Kumite' && i === 1 ? 11 : name === 'Kihon' ? (i === 6 ? 10 : 8) : 7.5;
   const firsts = new Set(); let n = 2;
@@ -72,7 +76,7 @@ export function paperHTML(g, list, offset = 0) {
     </tr>`;
   };
   return `${headHTML(g, `${g.title && g.grades ? esc(g.title) + ' · ' : ''}Marks out of ${MAX_MARK} · these marks support the grading decision`)}
-    <table class="pp-table">
+    <table class="pp-table" style="--rowh:${rowH}mm">
       <colgroup><col style="width:6mm"><col style="width:40mm">${PAPER_GROUPS.map(([name, items]) => items.map((it, i) => `<col style="width:${widths(name, i)}mm">`).join('')).join('')}<col style="width:11mm"><col><col style="width:8mm"><col style="width:9mm"></colgroup>
       <thead>
         <tr class="pp-groups">
@@ -91,17 +95,10 @@ export function paperHTML(g, list, offset = 0) {
       </thead>
       <tbody>${list.map((r, i) => line(r, offset + i)).join('')}</tbody>
     </table>
-    <footer class="pp-foot">
-      <div class="pp-guide">
-        <h2>Results guidelines</h2>
-        <p><span class="pp-chip r-CP">Conditional pass</span> Basic understanding of their syllabus, but <b>cannot</b> fairly demonstrate 50% of their techniques.</p>
-        <p><span class="pp-chip r-P">Pass</span> Basic understanding of their syllabus, and can fairly demonstrate 70% of their techniques.</p>
-        <p><span class="pp-chip r-M">Merit</span> <b>Good</b> understanding of their syllabus, and can <b>confidently</b> demonstrate 70% of their techniques.</p>
-        <p><span class="pp-chip r-D">Distinction</span> <b>Excellent</b> understanding of their syllabus, and can <b>comprehensively</b> demonstrate 80% of their techniques.</p>
-        <p class="pp-std"><b>Standard expected:</b> beginners (white to red) pass · intermediate (yellow to purple stripe) merit · advanced (all brown belts) distinction · yudansha (all black belts) yudansha standard.
-          <b>Minimum mark in each area:</b> white to orange ${MINIMUM.orange} · yellow to green ${MINIMUM.green} · purple to brown ${MINIMUM.brown} · black belt and Nidan ${MINIMUM.dan}.</p>
-      </div>
-      <div class="pp-overall"><h2>Overall comments from the grading examiner</h2><div class="pp-lines">${g.overall ? `<p>${esc(g.overall)}</p>` : ''}<i></i><i></i><i></i></div></div>
+    <footer class="pp-key">
+      <p><b>Results:</b> <span class="pp-k r-CP">CP</span> conditional pass (under 50%) · <span class="pp-k r-P">P</span> pass (70%) · <span class="pp-k r-M">M</span> merit (70%, confidently) · <span class="pp-k r-D">D</span> distinction (80%, comprehensively) · <span class="pp-k r-F">F</span> fail
+        &nbsp; <b>Minimum per area:</b> white–orange ${MINIMUM.orange} · yellow–green ${MINIMUM.green} · purple–brown ${MINIMUM.brown} · black belt &amp; Nidan ${MINIMUM.dan}</p>
+      <p class="pp-ov"><b>Overall comments:</b> <span>${esc(g.overall || '')}</span></p>
     </footer>`;
 }
 
@@ -123,15 +120,8 @@ export function resultsHTML(g, list = g.rows, offset = 0) {
         <td class="pp-start pr-com">${esc(r.comments || '')}</td>
       </tr>`).join('')}</tbody>
     </table>
-    <footer class="pp-foot">
-      <div class="pp-overall"><h2>Overall comments from the grading examiner</h2><div class="pr-overall">${esc(g.overall || '—')}</div></div>
-      <div class="pp-guide">
-        <h2>Results guidelines</h2>
-        <p><span class="pp-chip r-CP">Conditional pass</span> Basic understanding, but <b>cannot</b> fairly demonstrate 50% of their techniques.</p>
-        <p><span class="pp-chip r-P">Pass</span> Basic understanding, and can fairly demonstrate 70% of their techniques.</p>
-        <p><span class="pp-chip r-M">Merit</span> <b>Good</b> understanding, and can <b>confidently</b> demonstrate 70% of their techniques.</p>
-        <p><span class="pp-chip r-D">Distinction</span> <b>Excellent</b> understanding, and can <b>comprehensively</b> demonstrate 80% of their techniques.</p>
-        <p class="pp-std">Marks in red are below the minimum for the student’s grade.</p>
-      </div>
+    <footer class="pp-key">
+      <p><b>Results:</b> conditional pass (under 50%) · pass (70%) · merit (70%, confidently) · distinction (80%, comprehensively) · <span class="pr-low">red</span> marks are below the minimum for the student’s grade</p>
+      <p class="pp-ov"><b>Overall comments:</b> <span>${esc(g.overall || '')}</span></p>
     </footer>`;
 }
