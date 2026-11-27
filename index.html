@@ -493,6 +493,15 @@
   </section>
 </main>
 
+<!-- iPad / iPhone printing: the PDF of a grading printout, ready for the Share menu (which has Print) -->
+<dialog id="pdf-dialog" class="sheet">
+  <form method="dialog" class="stack">
+    <h2 id="pdf-title">Your PDF is ready</h2>
+    <p class="muted">Tap <b>Print or share</b>, then choose <b>Print</b>. You can also save it to Files or send it by email.</p>
+    <div class="row-actions"><button class="btn btn--seal" id="pdf-share" type="button">Print or share</button><button class="btn btn--ghost" value="cancel">Close</button></div>
+  </form>
+</dialog>
+
 <!-- The paper grading sheet (Print marking sheet): only shown when printing -->
 <div class="gr-paper" id="gr-paper" hidden></div>
 

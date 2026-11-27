@@ -39,10 +39,25 @@ function headHTML(g, sub, kind = 'Grading record sheet') {
       </dl>
     </header>`;
 }
-export function paperHTML(g) {
-  const heading = it => `<span class="vt">${it.map(([b, t]) => `<span style="color:${PAPER_COLOURS[b]}">${esc(t)}</span>`).join('')}</span>`;
-  const rows = g.rows;
-  const spare = Math.max(2, 11 - rows.length); // a couple of empty rows for anyone extra on the day
+// Rows per printed page: the marking sheet keeps room for a box per technique and the guidelines.
+const PER_PAGE = 13;
+const RESULTS_PER_PAGE = 14;
+// The marking sheet as A4 pages: the students, then at least two spare rows for anyone extra on the
+// day, filling the last page. Each page has the headings and the guidelines.
+export function paperPages(g) {
+  const total = Math.max(PER_PAGE, Math.ceil((g.rows.length + 2) / PER_PAGE) * PER_PAGE);
+  const list = [...g.rows, ...Array(total - g.rows.length).fill(null)];
+  const pages = [];
+  for (let i = 0; i < list.length; i += PER_PAGE) pages.push(paperHTML(g, list.slice(i, i + PER_PAGE), i));
+  return pages;
+}
+export function resultsPages(g) {
+  const pages = [];
+  for (let i = 0; i < Math.max(1, g.rows.length); i += RESULTS_PER_PAGE) pages.push(resultsHTML(g, g.rows.slice(i, i + RESULTS_PER_PAGE), i));
+  return pages;
+}
+export function paperHTML(g, list, offset = 0) {
+  const heading = it => `<span class="vt"><span>${it.map(([b, t]) => `<span style="color:${PAPER_COLOURS[b]}">${esc(t)}</span>`).join('')}</span></span>`;
   const widths = (name, i) => name === 'Kata' ? 16 : name === 'Kumite' && i === 1 ? 11 : name === 'Kihon' ? (i === 6 ? 10 : 8) : 7.5;
   const firsts = new Set(); let n = 2;
   PAPER_GROUPS.forEach(([, items]) => { firsts.add(n); n += items.length; });
@@ -67,14 +82,14 @@ export function paperHTML(g) {
         </tr>
         <tr class="pp-heads">
           <th colspan="2" class="pp-who"><span>Write notes in the box for each technique.</span><span class="pp-keyline">Result: <b>CP</b> conditional pass · <b>P</b> pass · <b>M</b> merit · <b>D</b> distinction · <b>F</b> fail</span></th>
-          ${(() => { let c = 2; return PAPER_GROUPS.map(([name, items]) => items.map(it => `<th class="pp-tech${firsts.has(c++) ? ' pp-start' : ''}">${heading(it)}</th>`).join('')).join(''); })()}
-          <th class="pp-start"><span class="vt">CP · P · M · D · F</span></th>
+          ${(() => { let c = 2; return PAPER_GROUPS.map(([name, items]) => items.map((it, i) => `<th class="pp-tech${firsts.has(c++) ? ' pp-start' : ''}" style="--w:${widths(name, i)}mm">${heading(it)}</th>`).join('')).join(''); })()}
+          <th class="pp-start" style="--w:11mm"><span class="vt"><span>CP · P · M · D · F</span></span></th>
           <th class="pp-comh"></th>
-          <th><span class="vt">Attendance</span></th>
-          <th><span class="vt">Grading time</span></th>
+          <th style="--w:8mm"><span class="vt"><span>Attendance</span></span></th>
+          <th style="--w:9mm"><span class="vt"><span>Grading time</span></span></th>
         </tr>
       </thead>
-      <tbody>${rows.map((r, i) => line(r, i)).join('')}${Array.from({ length: spare }, (_, i) => line(null, rows.length + i)).join('')}</tbody>
+      <tbody>${list.map((r, i) => line(r, offset + i)).join('')}</tbody>
     </table>
     <footer class="pp-foot">
       <div class="pp-guide">
@@ -86,21 +101,21 @@ export function paperHTML(g) {
         <p class="pp-std"><b>Standard expected:</b> beginners (white to red) pass · intermediate (yellow to purple stripe) merit · advanced (all brown belts) distinction · yudansha (all black belts) yudansha standard.
           <b>Minimum mark in each area:</b> white to orange ${MINIMUM.orange} · yellow to green ${MINIMUM.green} · purple to brown ${MINIMUM.brown} · black belt and Nidan ${MINIMUM.dan}.</p>
       </div>
-      <div class="pp-overall"><h2>Overall comments from the grading examiner</h2><div class="pp-lines">${esc(g.overall || '')}</div></div>
+      <div class="pp-overall"><h2>Overall comments from the grading examiner</h2><div class="pp-lines">${g.overall ? `<p>${esc(g.overall)}</p>` : ''}<i></i><i></i><i></i></div></div>
     </footer>`;
 }
 
 // The results printout: each student's marks, average, result and comments, then the overall
 // comments and the guidelines.
 const fmt = v => (typeof v === 'number' ? String(Math.round(v * 10) / 10) : '');
-export function resultsHTML(g) {
+export function resultsHTML(g, list = g.rows, offset = 0) {
   const counts = Object.keys(RESULTS).map(k => [k, g.rows.filter(r => r.result === k).length]).filter(([, n]) => n);
   return `${headHTML(g, `${g.rows.length} student${g.rows.length === 1 ? '' : 's'}${counts.length ? ' · ' + counts.map(([k, n]) => `${n} ${RESULTS[k].toLowerCase()}`).join(', ') : ''} · marks out of ${MAX_MARK}`, 'Grading results')}
     <table class="pp-table pr-table">
       <colgroup><col style="width:6mm"><col style="width:44mm">${AREAS.map(() => '<col style="width:13mm">').join('')}<col style="width:14mm"><col style="width:24mm"><col></colgroup>
       <thead><tr class="pp-groups"><th colspan="2" class="pp-g0">Student</th>${AREAS.map(a => `<th class="pp-start">${a.key === 'supp' ? 'Supp.' : esc(a.label === 'Kihon kicks' ? 'Kicks' : a.label)}</th>`).join('')}<th class="pp-start">Average</th><th class="pp-start">Result</th><th class="pp-start">Comments</th></tr></thead>
-      <tbody>${g.rows.map((r, i) => `<tr>
-        <td class="pp-n">${i + 1}</td>
+      <tbody>${list.map((r, i) => `<tr>
+        <td class="pp-n">${offset + i + 1}</td>
         <td class="pp-name" style="--belt:${STRIPES[r.belt] || '#ffffff'}"><b>${esc(r.name)}</b>${r.belt ? `<small>Grading for ${esc(GRADES[r.belt] || '')}${typeof r.min === 'number' ? ` · minimum ${r.min}` : ''}</small>` : ''}</td>
         ${AREAS.map(a => { const v = r[a.key]; const low = typeof v === 'number' && typeof r.min === 'number' && v < r.min; return `<td class="pr-mark pp-start${low ? ' is-low' : ''}">${fmt(v)}</td>`; }).join('')}
         <td class="pr-mark pp-start"><b>${fmt(r.average)}</b></td>

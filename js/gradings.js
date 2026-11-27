@@ -5,7 +5,8 @@ import { $, esc, GRADES, toast, busy, todayKey, dateOf } from './common.js';
 import { errorText } from './backend.js';
 import { readXlsx } from './xlsx.js';
 import { AREAS, RESULTS, MAX_MARK, MINIMUM, SYLLABUS, syllabusHTML } from './grading-data.js';
-import { paperHTML, resultsHTML } from './paper.js';
+import { paperPages, resultsPages } from './paper.js';
+import { makePdf } from './pdf.js';
 
 
 let ctx; // { api: () => api, students: () => [...], savedName: () => '' }
@@ -348,8 +349,8 @@ $('#gr-delete').addEventListener('click', async () => {
   } catch (err) { toast(errorText(err), 'bad'); }
 });
 // ---- printing: the marking sheet (boxes for notes) and the results ----
-// On iPad and iPhone, a web app added to the home screen can't open the print screen, so the sheet
-// opens as its own page (print.html) in Safari, which can. Everywhere else it prints from here.
+// On computers it prints from here. On iPad and iPhone a web app added to the home screen can't open
+// the print screen, so it makes a PDF instead and hands it to the Share menu, which has Print.
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 // What the printouts need: each row with the belt it's graded for, its minimum and average.
 const forPrint = g => ({
@@ -357,25 +358,44 @@ const forPrint = g => ({
   rows: g.rows.map(r => ({ name: r.name || '', belt: rowBelt(r), min: minFor(r), average: average(r), result: r.result || '', comments: r.comments || '',
     ...Object.fromEntries(AREAS.map(a => [a.key, num(r[a.key])])) })),
 });
-function printSheet(kind) {
+let pdfFile = null;
+async function printSheet(kind, btn) {
   const g = forPrint(gr.open);
-  if (isIOS) {
-    // The sheet goes in the address's # part, which never leaves the device.
-    const url = new URL('print.html', location.href);
-    url.hash = encodeURIComponent(JSON.stringify({ kind, g }));
-    const a = Object.assign(document.createElement('a'), { href: url.href, target: '_blank', rel: 'noopener' });
-    document.body.append(a); a.click(); a.remove();
+  const pages = kind === 'results' ? resultsPages(g) : paperPages(g);
+  if (!isIOS) {
+    const paper = $('#gr-paper');
+    paper.innerHTML = pages.map(p => `<section class="pp-page">${p}</section>`).join('');
+    paper.hidden = false;
+    document.body.classList.add('printing-paper');
+    const logos = [...paper.querySelectorAll('img')].filter(img => !img.complete);
+    await Promise.all(logos.map(img => new Promise(r => { img.onload = img.onerror = r; })));
+    print();
     return;
   }
-  const paper = $('#gr-paper');
-  paper.innerHTML = kind === 'results' ? resultsHTML(g) : paperHTML(g);
-  paper.hidden = false;
-  document.body.classList.add('printing-paper');
-  const logo = paper.querySelector('img');
-  if (logo && !logo.complete) logo.onload = logo.onerror = () => print(); else print();
+  const what = kind === 'results' ? 'Grading results' : 'Grading marking sheet';
+  await busy(btn, async () => {
+    try {
+      pdfFile = await makePdf(pages, `${what} ${g.date || ''}`.trim() + '.pdf');
+    } catch (err) { console.warn(err); pdfFile = null; toast('Couldn’t make the PDF. Please check your connection and try again.', 'bad'); return; }
+    $('#pdf-title').textContent = what + ' is ready';
+    $('#pdf-dialog').showModal();
+  });
 }
-$('#gr-print').addEventListener('click', () => printSheet('results'));
-$('#gr-paper-print').addEventListener('click', () => printSheet('paper'));
+$('#gr-print').addEventListener('click', e => printSheet('results', e.currentTarget));
+$('#gr-paper-print').addEventListener('click', e => printSheet('paper', e.currentTarget));
+// The Share menu has to open straight from a tap, so the PDF is made first and this button shares it.
+$('#pdf-share').addEventListener('click', async () => {
+  if (!pdfFile) return;
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+      await navigator.share({ files: [pdfFile], title: pdfFile.name.replace(/\.pdf$/, '') });
+      $('#pdf-dialog').close();
+    } else {
+      // No Share menu: open the PDF, which can be printed or saved from there.
+      open(URL.createObjectURL(pdfFile), '_blank');
+    }
+  } catch (err) { if (err.name !== 'AbortError') { console.warn(err); toast('Couldn’t open the Share menu. Please try again.', 'bad'); } }
+});
 
 addEventListener('afterprint', () => {
   if (!document.body.classList.contains('printing-paper')) return;
