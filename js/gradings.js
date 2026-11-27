@@ -448,6 +448,92 @@ $('#gr-delete').addEventListener('click', async () => {
 });
 // Print the sheet (landscape), with the guidelines shown.
 $('#gr-print').addEventListener('click', () => print());
+
+// ---- the paper marking sheet, laid out like EmptyHands' Excel grading record sheet ----
+// One column per technique (as on the sheet's headings, in their belt colours) with empty boxes
+// for notes, then Result, Comments, Attendance and Grading times. Names are in the colour of the
+// belt each student is grading for, on black, as on the sheet.
+const PAPER_COLOURS = { red: '#ff0000', orange: '#ff6600', yellow: '#ffff00', green: '#008000', purple: '#800080', brown: '#993300', black: '#000000', all: '#333333' };
+const NAME_COLOURS = { none: '#ffffff', red: '#ff3b3b', orange: '#ff7b08', yellow: '#ffff00', green: '#00b050', purple: '#c27bff', purple1: '#c27bff', brown: '#d28a3c', brown1: '#d28a3c', brown2: '#d28a3c', dan: '#ffffff', nidan: '#e0b84a' };
+const notNidan = items => items.filter(it => !it.every(([b]) => b === 'nidan'));
+const area = name => notNidan(SYLLABUS.find(g => g.area === name).items);
+// The sheet's columns in its order: kihon, kicks, kumite techniques, the kata, then supplementary.
+const PAPER_GROUPS = [['Kihon or Kihon Combinations', area('Kihon')], ['Kihon Kicks', area('Kicks')], ['Kumite', area('Kumite')], ['Kata', area('Kata')], ['Supplementary', area('Supplementary')]];
+const ordinalDate = key => {
+  if (!key) return '';
+  const t = dateOf(key); const d = t.getDate();
+  const suf = d % 10 === 1 && d !== 11 ? 'st' : d % 10 === 2 && d !== 12 ? 'nd' : d % 10 === 3 && d !== 13 ? 'rd' : 'th';
+  return `${d}${suf} ${t.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}`;
+};
+function paperHTML(g) {
+  const cols = PAPER_GROUPS.flatMap(([, items]) => items);
+  const heading = it => `<span class="vt">${it.map(([b, t]) => `<span class="pc-${b}" style="color:${PAPER_COLOURS[b]}">${esc(t)}</span>`).join('')}</span>`;
+  const rows = g.rows.length ? g.rows : [];
+  const spare = Math.max(2, 11 - rows.length); // a couple of empty rows for anyone extra on the day
+  const line = (r, i) => {
+    const belt = r ? rowBelt(r) : '';
+    return `<tr>
+      <td class="pp-n">${i + 1}</td>
+      <td class="pp-name" style="color:${NAME_COLOURS[belt] || '#ffffff'}">${r ? `${esc(r.name)}${belt ? `<small>${esc(GRADES[belt] || '')}</small>` : ''}` : ''}</td>
+      ${cols.map(() => '<td class="pp-box"></td>').join('')}
+      <td class="pp-res"></td><td class="pp-com"></td><td class="pp-att"></td><td class="pp-time"></td>
+    </tr>`;
+  };
+  return `<header class="pp-head">
+      <div class="pp-head-main">
+        <p><b>EmptyHands KaraTe School</b><span class="pp-date">Date: ${esc(ordinalDate(g.date))}</span></p>
+        <p><b><i>GRADING RECORD SHEET &nbsp;–&nbsp; Grading Examiner(s):</i></b> <span class="pp-fill">${esc(g.examiner || '')}</span> <b>Assistant Examiner:</b> <span class="pp-fill">${esc(g.assistant || '')}</span></p>
+        <p><b><i>${esc(g.grades || g.title || '')} &nbsp;–&nbsp; Type of Grading:</i></b> <span class="pp-fill">${g.type === 'mock' ? 'Mock' : 'Final'}</span></p>
+      </div>
+      <p class="pp-note">These marks should<br>be used to support<br>grading decision:</p>
+    </header>
+    <table class="pp-table">
+      <colgroup><col style="width:6mm"><col style="width:40mm">${PAPER_GROUPS.map(([name, items]) => items.map((it, i) => {
+        const w = name === 'Kata' ? 16 : name === 'Kumite' && i === 1 ? 11 : name === 'Kihon or Kihon Combinations' ? (i === 6 ? 10 : 8) : 7.5;
+        return `<col style="width:${w}mm">`;
+      }).join('')).join('')}<col style="width:11mm"><col><col style="width:8mm"><col style="width:9mm"></colgroup>
+      <thead>
+        <tr class="pp-heads">
+          <th colspan="2" class="pp-who">Beginner, Intermediate &amp; Advance Student – Name(s) &amp; Target Grades</th>
+          ${PAPER_GROUPS.map(([name, items]) => items.map(it => `<th class="pp-tech${name === 'Supplementary' ? ' pp-supp' : ''}${name === 'Kata' ? ' pp-wide' : ''}">${heading(it)}</th>`).join('')).join('')}
+          <th class="pp-white"><span class="vt">Conditional Pass (CP), Pass (P), Merit (M), Distinction (D), Fail (F)</span></th>
+          <th class="pp-white pp-comh">Comments</th>
+          <th class="pp-white"><span class="vt">Attendance</span></th>
+          <th class="pp-white"><span class="vt">Grading Times</span></th>
+        </tr>
+        <tr class="pp-groups">
+          <th colspan="2"></th>
+          ${PAPER_GROUPS.map(([name, items]) => `<th colspan="${items.length}">${name}</th>`).join('')}
+          <th>Result</th><th></th><th></th><th></th>
+        </tr>
+      </thead>
+      <tbody>${rows.map((r, i) => line(r, i)).join('')}${Array.from({ length: spare }, (_, i) => line(null, rows.length + i)).join('')}</tbody>
+    </table>
+    <footer class="pp-foot">
+      <div class="pp-guide">
+        <p><b><u>RESULTS GUIDELINES</u></b></p>
+        <p><b>CONDITIONAL PASS:</b> Student who has basic understanding of their syllabus but CANNOT fairly demonstrate 50% of their techniques</p>
+        <p><b>PASS:</b> Student who has basic understanding of their syllabus and can fairly demonstrate 70% of their techniques</p>
+        <p><b>MERIT:</b> Student who has GOOD understanding of their syllabus and can CONFIDENTLY demonstrate 70% of their techniques</p>
+        <p><b>DISTINCTION:</b> Student who has EXCELLENT understanding of their syllabus and can COMPREHENSIVELY demonstrate 80% of their techniques</p>
+        <p class="pp-std"><b>BEGINNERS</b> (white to red) = PASS · <b>INTERMEDIATE</b> (yellow to purple stripe) = MERIT · <b>ADVANCE</b> (all brown belts) = DISTINCTION · <b>YUDANSHA</b> (all black belts) = YUDANSHA STANDARD</p>
+        <p class="pp-std">Marks out of ${MAX_MARK} · minimum in each area: white to orange ${MINIMUM.orange}, yellow to green ${MINIMUM.green}, purple to brown ${MINIMUM.brown}, black belt and Nidan ${MINIMUM.dan}</p>
+      </div>
+      <div class="pp-overall"><p><b><u>Overall Comments from Grading Examiner</u></b></p><div class="pp-lines">${esc(g.overall || '')}</div></div>
+    </footer>`;
+}
+$('#gr-paper-print').addEventListener('click', () => {
+  const paper = $('#gr-paper');
+  paper.innerHTML = paperHTML(gr.open);
+  paper.hidden = false;
+  document.body.classList.add('printing-paper');
+  print();
+});
+addEventListener('afterprint', () => {
+  if (!document.body.classList.contains('printing-paper')) return;
+  document.body.classList.remove('printing-paper');
+  $('#gr-paper').hidden = true;
+});
 // Printing (button or the browser's own Print): show the guidelines and let comments grow to fit.
 let guideWas = false;
 addEventListener('beforeprint', () => {

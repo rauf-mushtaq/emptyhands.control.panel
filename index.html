@@ -370,7 +370,7 @@
     <div id="gr-edit" hidden>
       <div class="view-head">
         <div><button class="linkish no-print" id="gr-back" type="button">‹ All gradings</button><h1 id="gr-title">Grading</h1></div>
-        <div class="view-actions no-print"><span class="muted fine" id="gr-status" aria-live="polite"></span><button class="btn btn--ghost btn--sm" id="gr-print" type="button">Print</button><button class="btn btn--seal btn--sm" id="gr-save" type="button">Save</button></div>
+        <div class="view-actions no-print"><span class="muted fine" id="gr-status" aria-live="polite"></span><button class="btn btn--ghost btn--sm" id="gr-paper-print" type="button">Print marking sheet</button><button class="btn btn--ghost btn--sm" id="gr-print" type="button">Print results</button><button class="btn btn--seal btn--sm" id="gr-save" type="button">Save</button></div>
       </div>
       <form class="card gr-head" id="gr-form" novalidate>
         <label>Date<input name="date" type="date" required></label>
@@ -492,6 +492,9 @@
     </div>
   </section>
 </main>
+
+<!-- The paper grading sheet (Print marking sheet): only shown when printing -->
+<div class="gr-paper" id="gr-paper" hidden></div>
 
 <div class="dock" id="dock" hidden>
 <nav class="tabbar" aria-label="Main">
