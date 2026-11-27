@@ -1,109 +1,15 @@
 // Grading record sheets (Sensei panel): one sheet per grading, with each student's marks out of 4
 // for Kihon, Kihon kicks, Kata, Kumite and Supplementary, their result and comments. Sensei can
 // start a new sheet, edit any sheet, or import the Excel grading sheet (read in the browser).
-import { $, esc, GRADES, LICENCE_BELTS, toast, busy, todayKey, dateOf } from './common.js';
+import { $, esc, GRADES, toast, busy, todayKey, dateOf } from './common.js';
 import { errorText } from './backend.js';
 import { readXlsx } from './xlsx.js';
+import { AREAS, RESULTS, MAX_MARK, MINIMUM, SYLLABUS, syllabusHTML } from './grading-data.js';
+import { paperHTML, resultsHTML } from './paper.js';
 
-export const AREAS = [
-  { key: 'kihon', label: 'Kihon', short: 'Kihon' },
-  { key: 'kicks', label: 'Kihon kicks', short: 'Kicks' },
-  { key: 'kata', label: 'Kata', short: 'Kata' },
-  { key: 'kumite', label: 'Kumite', short: 'Kumite' },
-  { key: 'supp', label: 'Supplementary', short: 'Supp.' },
-];
-export const RESULTS = { CP: 'Conditional pass', P: 'Pass', M: 'Merit', D: 'Distinction', F: 'Fail' };
 
 let ctx; // { api: () => api, students: () => [...], savedName: () => '' }
 
-// The syllabus from the grading sheet's headings, coloured as on the sheet: each technique (or part
-// of one) is in the colour of the belt it belongs to. [belt, text] pieces, in the sheet's order.
-export const BELT_COLOURS = { red: 'Red', orange: 'Orange', yellow: 'Yellow', green: 'Green', purple: 'Purple', brown: 'Brown', black: 'Black', nidan: 'Nidan', all: 'All grades' };
-export const SYLLABUS = [
-  { area: 'Kihon', note: 'Kihon or kihon combinations', items: [
-    [['red', 'Oi '], ['orange', 'Zuki'], ['green', ' / Sanbon'], ['purple', ' Zuki']],
-    [['red', 'Gy'], ['orange', 'aku'], ['red', ' '], ['yellow', 'Zuki'], ['green', ' / Kizami '], ['purple', 'Zuki']],
-    [['red', 'Age '], ['orange', 'Uke / '], ['purple', 'front-leg Mae Geri / '], ['yellow', 'Gyaku '], ['green', 'Zuki']],
-    [['red', 'Ude Uke'], ['purple', ' / Empi in Kiba Dachi / Uraken'], ['green', ' (Gyaku Zuki)']],
-    [['red', 'Uchi Uke'], ['purple', ' / Kizami Zuki Jodan'], ['green', ' / Gyaku Zuki']],
-    [['red', 'Gedan Barai'], ['yellow', ' / Gyaku Zuki']],
-    [['orange', 'Shuto Uke in Kokutsu Dachi / '], ['purple', 'front-leg Mae Geri'], ['green', ' / Nukite in Zenkutsu Dachi']],
-    [['purple', 'Kakiwake Uke (forward), '], ['green', 'Haiwan Uke (back)']],
-    [['nidan', 'From Jiyu no Kamae: Mae Geri / Mawashi Geri / Shuto Uchi / Gyaku Zuki · Kizami Zuki / Mae Geri / Jun Zuki · moving back: Age Uke / front-leg Mawashi Geri / Uraken / Gyaku Zuki / Jun Zuki · any combination of your choice']],
-    [['nidan', 'From Fudo Dachi: Oi Zuki · Sanbon Zuki (forward and back, changing between Fudo and Zenkutsu Dachi) · posture testing']],
-    [['nidan', 'From Zenkutsu Dachi, double blocks: Uchi Uke / Gedan Barai / Age Uke / Ude Uke / Haiwan Uke / Shuto Uke (Nukite)']],
-  ] },
-  { area: 'Kicks', note: 'Kihon kicks', items: [
-    [['red', 'Mae'], ['green', ' Geri / '], ['purple', 'Ren Mae Geri']],
-    [['red', 'Keage Geri']],
-    [['orange', 'Mawashi & Kekomi Geri']],
-    [['brown', 'Mikazuki & Ushiro Geri']],
-    [['nidan', 'Mae Geri / Keage Geri · Mawashi Geri, Yoko Kekomi Geri · Mikazuki Geri / Ushiro Uchi Mikazuki Geri / Ushiro Geri · Ashi Barai / Ushiro Ashi Barai · any jump kick of your choice']],
-  ] },
-  { area: 'Kata', items: [
-    [['red', 'Taikyoku Shodan / '], ['orange', 'Sandan & Heian Shodan'], ['yellow', ' / Nidan'], ['green', ' / Sandan / '], ['purple', 'Yondan / '], ['brown', 'Godan, Tekki Shodan, Bassai Dai'], ['black', ' / Kanku Dai, optional kata']],
-    [['nidan', 'Mandatory (at least two): Enpi, Koryu Shaolin Kata, Tensho, Jion, Jiin, Jitte · optional: Bassai Sho, Kanku Sho, Gankaku · basic bunkai from any Shodan kata']],
-  ] },
-  { area: 'Kumite', items: [
-    [['red', 'Gohon'], ['orange', ' / Sanbon / '], ['yellow', 'Kihon '], ['purple', 'or Kaeshi '], ['green', 'Ippon'], ['yellow', ' Kumite']],
-    [['yellow', 'Kihon Ippon Kumite ('], ['green', 'set kumite) – Jodan 1–3, '], ['purple', '1–5,'], ['green', ' Chudan 1–3,'], ['purple', ' 1–5, '], ['brown', 'Gedan 1–6, Kekomi / Mawashi 1–3']],
-    [['brown', 'Set kumite in Jiyu form & Jiyu Kumite']],
-    [['nidan', 'Jiyu Ippon Kumite: Jodan 1–6, Chudan 1–6, kicks (Mae Geri, Mawashi Geri 1–4 & Ushiro Geri 1–3) · Okuri Jiyu Ippon Kumite (follow-through free one-step) · Jiyu Kumite (free sparring in various formats)']],
-  ] },
-  { area: 'Theory & CPD', note: 'Nidan', items: [
-    [['nidan', 'Essay: your interpretation of Go no sen, Sen no sen & Sen sen no sen, and the importance of these Budo strategies in your karate']],
-    [['nidan', 'Niju Kun & Shu-Ha-Ri: their importance and significance (a short essay, with personal examples)']],
-    [['nidan', 'Development plan (CPD): your training plan, other martial arts studies, and future goals']],
-    [['nidan', 'Dojo support: raising awareness, and mentoring juniors']],
-    [['nidan', 'Compulsory reading: Black Belt Karate, and Kodo: Ancient Ways. Recommended: Complete Kumite & Kata. Show continued research and discuss it with Sensei.']],
-  ] },
-  { area: 'Supplementary', items: [
-    [['all', 'Stances & terminology']],
-    [['all', 'Etiquette & spirit']],
-    [['all', 'Theory']],
-  ] },
-];
-// From the Shodan to Nidan syllabus summary sheet: the Jiyu Ippon Kumite combinations.
-export const NIDAN_KUMITE = [
-  ['Jodan 1', 'Jodan Oi Zuki', 'Side step 45 degrees into Zenkutsu Dachi with Shuto arm and Gyaku Zuki counter strike'],
-  ['Jodan 2', 'Jodan Oi Zuki', 'Tate Shuto Uke (brush to side) in Zenkutsu Dachi / Gyaku Zuki in Zenkutsu Dachi (same time)'],
-  ['Jodan 3', 'Jodan Oi Zuki', '(Swap stance) Age Uke / front-leg Mawashi Geri / Gyaku Zuki in Zenkutsu Dachi'],
-  ['Jodan 4', 'Jodan Oi Zuki', 'Taisho Uke / Taisho Uke in Zenkutsu Dachi (swinging motion in one position)'],
-  ['Jodan 5', 'Jodan Oi Zuki', 'Jumping front-leg Mae Geri and same-time Uraken strike (switch legs when striking at a slight angle)'],
-  ['Jodan 6', 'Jodan Oi Zuki', 'Create your own Jodan number 6 based on research and experience'],
-  ['Chudan 1', 'Chudan Oi Zuki', 'Ude Uke / Gyaku Zuki in Zenkutsu Dachi moving backwards at 45 degrees'],
-  ['Chudan 2', 'Chudan Oi Zuki', 'Step back Gyaku Gedan Uke open hand / lunge forward with a counter Uraken strike'],
-  ['Chudan 3', 'Chudan Oi Zuki', 'Rotate and step into 45 degrees sideways / Chudan Gyaku Zuki (same time)'],
-  ['Chudan 4', 'Chudan Oi Zuki', 'Same-time front-leg Mae Geri / Chudan counter strike in Zenkutsu Dachi (move from Jiin kata)'],
-  ['Chudan 5', 'Chudan Oi Zuki', 'Step forward Gyaku Gedan Uke / hook the arm / right-leg Uchi Mawashi Geri / land in position to back sweep Ushiro Ashi Barai'],
-  ['Chudan 6', 'Chudan Oi Zuki', 'Create your own Chudan number 6 based on research and experience'],
-  ['Mae Geri 1', 'Gedan Mae Geri', 'Gedan Barai / Gyaku Zuki at a 45-degree angle (same time)'],
-  ['Mae Geri 2', 'Gedan Mae Geri', 'Switch Gedan Barai at 45 degrees / Jodan Kizami Zuki'],
-  ['Mae Geri 3', 'Gedan Mae Geri', 'Gedan Juji Uke / Jodan Shuto Uchi moving around your opponent (same time)'],
-  ['Mae Geri 4', 'Gedan Mae Geri', 'Gedan Barai stepping to the front corner and rotate around / Gyaku Zuki'],
-  ['Mawashi Geri 1', 'Jodan Mawashi Geri', 'Jodan Haiwan Uke at 45 degrees in Zenkutsu Dachi / Gyaku Zuki (same time, must side step 90 degrees)'],
-  ['Mawashi Geri 2', 'Jodan Mawashi Geri', 'Follow-through strike Kizami Zuki Heiko / Shuto Uchi (same-time strike moving around your opponent)'],
-  ['Mawashi Geri 3', 'Jodan Mawashi Geri', 'Block double Jodan Haiwan Uke in-step / Mawashi Geri (same time)'],
-  ['Yoko Kekomi 1', 'Chudan Kekomi Geri', 'Ude Uke in Zenkutsu Dachi at a 45-degree angle / Gyaku Zuki'],
-  ['Yoko Kekomi 2', 'Chudan Kekomi Geri', 'Stepping back at an angle / double Haiwan Uke / Jodan Haito Uchi'],
-  ['Yoko Kekomi 3', 'Chudan Kekomi Geri', 'Haiwan Uke in Zenkutsu Dachi stepping forward / rotating into Yoko Empi Uchi in Kiba Dachi (same time, then pull back again)'],
-  ['Ushiro Geri 1', 'Chudan Ushiro Geri', 'Gedan Uke in Zenkutsu Dachi at a 45-degree angle stepping to the side / Kizami Zuki'],
-  ['Ushiro Geri 2', 'Chudan Ushiro Geri', 'Stepping forward into the opponent at the same time as the attack and clasp the body for a take-down / Ashi Barai'],
-  ['Ushiro Geri 3', 'Chudan Ushiro Geri', 'Ude Uke and counter attack with Ushiro Geri (same time)'],
-];
-export function syllabusHTML() {
-  return `<div class="syl-key" role="group" aria-label="Show one belt’s syllabus">${Object.entries(BELT_COLOURS).map(([k, v]) =>
-    `<button type="button" class="syl-belt" data-sylbelt="${k}" aria-pressed="false"><span class="syl-dot b-${k}"></span>${v}</button>`).join('')}</div>
-    <dl class="syl-areas">${SYLLABUS.map(g => `<dt>${g.area}${g.note ? `<small>${g.note}</small>` : ''}</dt><dd><ul>${g.items.map(it =>
-      `<li>${it.map(([b, t]) => `<span class="syl-t b-${b}">${esc(t)}</span>`).join('')}</li>`).join('')}</ul></dd>`).join('')}</dl>
-    <p class="muted fine">As on the grading sheet: each technique is in the colour of the belt it’s for. Tap a belt to show only its syllabus. Nidan applicants should show a superior, well-rooted form of kihon, and train for at least two full years after Shodan.</p>
-    <details class="syl-combos"><summary>Nidan Jiyu Ippon Kumite combinations</summary>
-      <p class="muted fine">Tai sabaki (体捌き) means whole-body movement, or repositioning. Source: Mastering Shotokan Karate-Do (25:29 to 37:21).</p>
-      <div class="table-wrap"><table class="students syl-table"><thead><tr><th>No.</th><th>Attack</th><th>Defence</th></tr></thead><tbody>
-      ${NIDAN_KUMITE.map(([n, a, d]) => `<tr><td data-th="No."><b>${esc(n)}</b></td><td data-th="Attack">${esc(a)}</td><td data-th="Defence">${esc(d)}</td></tr>`).join('')}
-      </tbody></table></div>
-    </details>`;
-}
 // Tapping a belt in the key fades everything else (tap it again to show all).
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-sylbelt]');
@@ -135,10 +41,6 @@ const average = r => {
   const v = AREAS.map(a => num(r[a.key])).filter(x => x !== null);
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
 };
-// The lowest mark (out of 4) a student should get in each area, by the belt they're grading for:
-// white to orange 2.5, yellow to green 3, purple to brown 3.5, brown stripes 3.5, black belt 4.
-export const MINIMUM = { none: 2.5, red: 2.5, orange: 2.5, yellow: 3, green: 3, purple: 3.5, purple1: 3.5, brown: 3.5, brown1: 3.5, brown2: 3.5, dan: 4, nidan: 4 };
-export const MINIMUM_BANDS = [['White to orange', 2.5], ['Yellow to green', 3], ['Purple to brown', 3.5], ['Brown stripes and above', 3.5], ['Black belt and Nidan', 4]];
 // The belt a row is graded against: "Grading for" if set, else the student's belt now.
 // The next belt up from a student's belt now (white → red → … → black belt → Nidan).
 export const nextBelt = grade => { const k = Object.keys(GRADES); const i = k.indexOf(grade || 'none'); return i < 0 ? '' : k[Math.min(i + 1, k.length - 1)]; };
@@ -147,7 +49,6 @@ const rowBelt = r => r.target || (r.uid ? nextBelt((students().find(x => x.id ==
 const minFor = r => { const b = rowBelt(r); return b in MINIMUM ? MINIMUM[b] : null; };
 // Green when a mark meets the minimum for the student's grade, red when it's below.
 const band = (v, min) => (v === null || min === null ? '' : v >= min ? 's-hi' : 's-lo');
-export const MAX_MARK = 4;
 const MARK = v => Math.round(Math.min(MAX_MARK, Math.max(0, v)) * 2) / 2; // out of 4, in halves
 const fmt = v => (v === null ? '—' : (Math.round(v * 10) / 10).toString());
 const monthDay = key => {
@@ -446,97 +347,36 @@ $('#gr-delete').addEventListener('click', async () => {
     toast('Grading sheet deleted');
   } catch (err) { toast(errorText(err), 'bad'); }
 });
-// Print the sheet (landscape), with the guidelines shown.
-$('#gr-print').addEventListener('click', () => print());
-
-// ---- the paper marking sheet, laid out like EmptyHands' Excel grading record sheet ----
-// One column per technique (as on the sheet's headings, in their belt colours) with empty boxes
-// for notes, then Result, Comments, Attendance and Grading times. Names are in the colour of the
-// belt each student is grading for, on black, as on the sheet.
-// Belt colours in the app's readable shades (as in Syllabus by grade); names get a stripe in the
-// colour of the belt they're grading for, like the results cards.
-const PAPER_COLOURS = { red: '#c62828', orange: '#e66a00', yellow: '#b39200', green: '#1f8a3b', purple: '#7b2fa3', brown: '#7b4a1e', black: '#111111', all: '#4b463d' };
-const STRIPES = Object.fromEntries(LICENCE_BELTS.map(b => [b.grade, b.bg]));
-const notNidan = items => items.filter(it => !it.every(([b]) => b === 'nidan'));
-const area = name => notNidan(SYLLABUS.find(g => g.area === name).items);
-// The sheet's columns in its order: kihon, kicks, kumite techniques, the kata, then supplementary.
-const PAPER_GROUPS = [['Kihon', area('Kihon')], ['Kicks', area('Kicks')], ['Kumite', area('Kumite')], ['Kata', area('Kata')], ['Supplementary', area('Supplementary')]];
-const ordinalDate = key => {
-  if (!key) return '';
-  const t = dateOf(key); const d = t.getDate();
-  const suf = d % 10 === 1 && d !== 11 ? 'st' : d % 10 === 2 && d !== 12 ? 'nd' : d % 10 === 3 && d !== 13 ? 'rd' : 'th';
-  return `${t.toLocaleDateString('en-GB', { weekday: 'long' })} ${d}${suf} ${t.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}`;
-};
-function paperHTML(g) {
-  const heading = it => `<span class="vt">${it.map(([b, t]) => `<span style="color:${PAPER_COLOURS[b]}">${esc(t)}</span>`).join('')}</span>`;
-  const rows = g.rows;
-  const spare = Math.max(2, 11 - rows.length); // a couple of empty rows for anyone extra on the day
-  const widths = (name, i) => name === 'Kata' ? 16 : name === 'Kumite' && i === 1 ? 11 : name === 'Kihon' ? (i === 6 ? 10 : 8) : 7.5;
-  const firsts = new Set(); let n = 2;
-  PAPER_GROUPS.forEach(([, items]) => { firsts.add(n); n += items.length; });
-  const techCells = () => { let c = 2; return PAPER_GROUPS.map(([, items]) => items.map(() => `<td class="pp-box${firsts.has(c++) ? ' pp-start' : ''}"></td>`).join('')).join(''); };
-  const line = (r, i) => {
-    const belt = r ? rowBelt(r) : '';
-    return `<tr>
-      <td class="pp-n">${i + 1}</td>
-      <td class="pp-name" style="--belt:${STRIPES[belt] || '#ffffff'}">${r ? `<b>${esc(r.name)}</b>${belt ? `<small>Grading for ${esc(GRADES[belt] || '')}</small>` : ''}` : ''}</td>
-      ${techCells()}
-      <td class="pp-res pp-start"></td><td class="pp-com"></td><td class="pp-att"></td><td class="pp-time"></td>
-    </tr>`;
-  };
-  return `<header class="pp-head">
-      <img src="assets/img/logo-light.png" alt="" class="pp-logo">
-      <div class="pp-title">
-        <p class="pp-eyebrow">EmptyHands KaraTe School · Grading record sheet</p>
-        <h1>${esc(g.grades || g.title || 'Grading')}</h1>
-        <p class="pp-sub">${g.title && g.grades ? esc(g.title) + ' · ' : ''}Marks out of ${MAX_MARK} · these marks support the grading decision</p>
-      </div>
-      <dl class="pp-meta">
-        <div><dt>Date</dt><dd>${esc(ordinalDate(g.date))}</dd></div>
-        <div><dt>Type of grading</dt><dd>${g.type === 'mock' ? 'Mock' : 'Final'}</dd></div>
-        <div><dt>Grading examiner(s)</dt><dd>${esc(g.examiner || '')}</dd></div>
-        <div><dt>Assistant examiner</dt><dd>${esc(g.assistant || '')}</dd></div>
-      </dl>
-    </header>
-    <table class="pp-table">
-      <colgroup><col style="width:6mm"><col style="width:40mm">${PAPER_GROUPS.map(([name, items]) => items.map((it, i) => `<col style="width:${widths(name, i)}mm">`).join('')).join('')}<col style="width:11mm"><col><col style="width:8mm"><col style="width:9mm"></colgroup>
-      <thead>
-        <tr class="pp-groups">
-          <th colspan="2" class="pp-g0">Students &amp; target grades</th>
-          ${PAPER_GROUPS.map(([name, items]) => `<th colspan="${items.length}" class="pp-start">${name === 'Supplementary' ? 'Supp.' : name}</th>`).join('')}
-          <th class="pp-start">Result</th><th>Comments</th><th colspan="2">Other</th>
-        </tr>
-        <tr class="pp-heads">
-          <th colspan="2" class="pp-who"><span>Write notes in the box for each technique.</span><span class="pp-keyline">Result: <b>CP</b> conditional pass · <b>P</b> pass · <b>M</b> merit · <b>D</b> distinction · <b>F</b> fail</span></th>
-          ${(() => { let c = 2; return PAPER_GROUPS.map(([name, items]) => items.map(it => `<th class="pp-tech${firsts.has(c++) ? ' pp-start' : ''}">${heading(it)}</th>`).join('')).join(''); })()}
-          <th class="pp-start"><span class="vt">CP · P · M · D · F</span></th>
-          <th class="pp-comh"></th>
-          <th><span class="vt">Attendance</span></th>
-          <th><span class="vt">Grading time</span></th>
-        </tr>
-      </thead>
-      <tbody>${rows.map((r, i) => line(r, i)).join('')}${Array.from({ length: spare }, (_, i) => line(null, rows.length + i)).join('')}</tbody>
-    </table>
-    <footer class="pp-foot">
-      <div class="pp-guide">
-        <h2>Results guidelines</h2>
-        <p><span class="pp-chip r-CP">Conditional pass</span> Basic understanding of their syllabus, but <b>cannot</b> fairly demonstrate 50% of their techniques.</p>
-        <p><span class="pp-chip r-P">Pass</span> Basic understanding of their syllabus, and can fairly demonstrate 70% of their techniques.</p>
-        <p><span class="pp-chip r-M">Merit</span> <b>Good</b> understanding of their syllabus, and can <b>confidently</b> demonstrate 70% of their techniques.</p>
-        <p><span class="pp-chip r-D">Distinction</span> <b>Excellent</b> understanding of their syllabus, and can <b>comprehensively</b> demonstrate 80% of their techniques.</p>
-        <p class="pp-std"><b>Standard expected:</b> beginners (white to red) pass · intermediate (yellow to purple stripe) merit · advanced (all brown belts) distinction · yudansha (all black belts) yudansha standard.
-          <b>Minimum mark in each area:</b> white to orange ${MINIMUM.orange} · yellow to green ${MINIMUM.green} · purple to brown ${MINIMUM.brown} · black belt and Nidan ${MINIMUM.dan}.</p>
-      </div>
-      <div class="pp-overall"><h2>Overall comments from the grading examiner</h2><div class="pp-lines">${esc(g.overall || '')}</div></div>
-    </footer>`;
-}
-$('#gr-paper-print').addEventListener('click', () => {
+// ---- printing: the marking sheet (boxes for notes) and the results ----
+// On iPad and iPhone, a web app added to the home screen can't open the print screen, so the sheet
+// opens as its own page (print.html) in Safari, which can. Everywhere else it prints from here.
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// What the printouts need: each row with the belt it's graded for, its minimum and average.
+const forPrint = g => ({
+  date: g.date || '', title: g.title || '', grades: g.grades || '', type: g.type, examiner: g.examiner || '', assistant: g.assistant || '', overall: g.overall || '',
+  rows: g.rows.map(r => ({ name: r.name || '', belt: rowBelt(r), min: minFor(r), average: average(r), result: r.result || '', comments: r.comments || '',
+    ...Object.fromEntries(AREAS.map(a => [a.key, num(r[a.key])])) })),
+});
+function printSheet(kind) {
+  const g = forPrint(gr.open);
+  if (isIOS) {
+    // The sheet goes in the address's # part, which never leaves the device.
+    const url = new URL('print.html', location.href);
+    url.hash = encodeURIComponent(JSON.stringify({ kind, g }));
+    const a = Object.assign(document.createElement('a'), { href: url.href, target: '_blank', rel: 'noopener' });
+    document.body.append(a); a.click(); a.remove();
+    return;
+  }
   const paper = $('#gr-paper');
-  paper.innerHTML = paperHTML(gr.open);
+  paper.innerHTML = kind === 'results' ? resultsHTML(g) : paperHTML(g);
   paper.hidden = false;
   document.body.classList.add('printing-paper');
-  print();
-});
+  const logo = paper.querySelector('img');
+  if (logo && !logo.complete) logo.onload = logo.onerror = () => print(); else print();
+}
+$('#gr-print').addEventListener('click', () => printSheet('results'));
+$('#gr-paper-print').addEventListener('click', () => printSheet('paper'));
+
 addEventListener('afterprint', () => {
   if (!document.body.classList.contains('printing-paper')) return;
   document.body.classList.remove('printing-paper');
