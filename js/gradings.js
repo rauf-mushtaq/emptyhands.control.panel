@@ -260,7 +260,21 @@ function paintRow(tr, r) {
   const m = $('.gr-min', tr);
   if (m) m.textContent = min === null ? 'Set “Grading for” to see the minimum' : `Minimum ${min} in each area`;
 }
+// Students in belt order: lowest grade at the top, black belt and Nidan at the bottom (by name within
+// a belt). Uses the belt they're on now; someone not in the app goes by the belt they're grading for.
+const BELT_ORDER = Object.keys(GRADES);
+function gradeRank(r) {
+  const s = r.uid && students().find(x => x.id === r.uid);
+  if (s) return Math.max(0, BELT_ORDER.indexOf(s.grade || 'none'));
+  const t = BELT_ORDER.indexOf(r.target || '');
+  return t > 0 ? t - 1 : BELT_ORDER.length;
+}
+function sortRows(rows) {
+  return rows.map((r, i) => ({ r, i })).sort((a, b) => gradeRank(a.r) - gradeRank(b.r)
+    || (a.r.name && b.r.name ? a.r.name.localeCompare(b.r.name) : a.i - b.i)).map(x => x.r);
+}
 function drawRows() {
+  gr.open.rows = sortRows(gr.open.rows);
   const rows = gr.open.rows;
   const counts = resultCounts(rows);
   $('#gr-count').textContent = `· ${rows.length}${counts.length ? ' · ' + counts.map(([k, n]) => `${n} ${RESULTS[k].toLowerCase()}`).join(', ') : ''}`;
