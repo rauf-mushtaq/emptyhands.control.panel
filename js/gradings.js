@@ -88,7 +88,16 @@ const average = r => {
   const v = AREAS.map(a => num(r[a.key])).filter(x => x !== null);
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
 };
-const band = v => (v === null ? '' : v >= 4 ? 's-hi' : v >= 3 ? 's-mid' : 's-lo');
+// The lowest mark (out of 5) a student should get in each area, by the belt they're grading for:
+// white to orange 2.5, yellow to green 3, purple to brown 3.5, brown stripes 3.5, black belt 4.
+export const MINIMUM = { none: 2.5, red: 2.5, orange: 2.5, yellow: 3, green: 3, purple: 3.5, purple1: 3.5, brown: 3.5, brown1: 3.5, brown2: 3.5, dan: 4 };
+export const MINIMUM_BANDS = [['White to orange', 2.5], ['Yellow to green', 3], ['Purple to brown', 3.5], ['Brown stripes and above', 3.5], ['Black belt', 4]];
+// The belt a row is graded against: "Grading for" if set, else the student's belt now.
+const rowBelt = r => r.target || ((r.uid && (students().find(x => x.id === r.uid) || {}).grade) || '');
+const minFor = r => { const b = rowBelt(r); return b in MINIMUM ? MINIMUM[b] : null; };
+// Green when a mark meets the minimum for the student's grade, red when it's below.
+const band = (v, min) => (v === null || min === null ? '' : v >= min ? 's-hi' : 's-lo');
+const MARK = v => Math.round(Math.min(5, Math.max(0, v)) * 2) / 2; // out of 5, in halves
 const fmt = v => (v === null ? '—' : (Math.round(v * 10) / 10).toString());
 const monthDay = key => {
   if (!key) return { d: '?', m: 'No date' };
@@ -170,22 +179,36 @@ function markDirty() { gr.dirty = true; drawStatus(); }
 function rowHTML(r, i) {
   const s = r.uid && students().find(x => x.id === r.uid);
   const avg = average(r);
+  const min = minFor(r);
   return `<tr data-i="${i}">
     <td data-th="Student" class="gr-name">
       ${r.uid ? `<b>${esc(r.name)}</b>${s ? `<small>Now: ${esc(GRADES[s.grade] || 'No belt')}</small>` : ''}`
         : `<input data-f="name" value="${esc(r.name || '')}" maxlength="80" placeholder="Student’s name" aria-label="Student’s name">`}
+      <small class="gr-min">${min === null ? 'Set “Grading for” to see the minimum' : `Minimum ${min} in each area`}</small>
       <label class="gr-target"><span>Grading for</span><select data-f="target"><option value="">—</option>${Object.entries(GRADES).filter(([k]) => k !== 'none').map(([k, v]) => `<option value="${k}"${r.target === k ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
     </td>
     ${AREAS.map(a => {
       const v = num(r[a.key]);
-      return `<td data-th="${a.short}" class="gr-s"><input class="gr-score ${band(v)}" data-f="${a.key}" type="number" inputmode="decimal" min="0" max="5" step="0.5" value="${v === null ? '' : v}" aria-label="${esc(a.label)} mark${r.name ? ' for ' + esc(r.name) : ''}, out of 5"></td>`;
+      return `<td data-th="${a.short}" class="gr-s"><input class="gr-score ${band(v, min)}" data-f="${a.key}" type="number" inputmode="decimal" min="0" max="5" step="0.5" value="${v === null ? '' : v}" aria-label="${esc(a.label)} mark${r.name ? ' for ' + esc(r.name) : ''}, out of 5"></td>`;
     }).join('')}
-    <td data-th="Average" class="gr-avg"><span class="${band(avg)}">${fmt(avg)}</span></td>
+    <td data-th="Average" class="gr-avg">${avgHTML(r, avg, min)}</td>
     <td data-th="Result"><select class="gr-result r-${esc(r.result || 'none')}" data-f="result" aria-label="Result"><option value="">—</option>${Object.entries(RESULTS).map(([k, v]) => `<option value="${k}"${r.result === k ? ' selected' : ''}>${v}</option>`).join('')}</select></td>
     <td data-th="Comments" class="gr-comments"><textarea data-f="comments" rows="2" maxlength="600" placeholder="Comments for the student">${esc(r.comments || '')}</textarea></td>
     <td data-th="More" class="gr-more"><input data-f="attendance" maxlength="40" value="${esc(r.attendance || '')}" placeholder="Attendance" aria-label="Attendance"><input data-f="time" maxlength="40" value="${esc(r.time || '')}" placeholder="Grading time" aria-label="Grading time"></td>
     <td class="gr-del no-print"><button type="button" class="linkish danger" data-grdel="${i}" aria-label="Remove ${esc(r.name || 'this student')} from the sheet" title="Remove from the sheet">×</button></td>
   </tr>`;
+}
+function avgHTML(r, avg, min) {
+  const low = min === null ? [] : AREAS.filter(a => num(r[a.key]) !== null && num(r[a.key]) < min).map(a => a.label);
+  return `<span class="${band(avg, min)}">${fmt(avg)}</span>${low.length ? `<small class="gr-low">Below ${min} in ${low.join(', ')}</small>` : ''}`;
+}
+// Re-colour one row's marks (after a mark or its "Grading for" belt changes).
+function paintRow(tr, r) {
+  const min = minFor(r);
+  tr.querySelectorAll('input.gr-score').forEach(i => { i.className = 'gr-score ' + band(num(r[i.dataset.f]), min); });
+  $('.gr-avg', tr).innerHTML = avgHTML(r, average(r), min);
+  const m = $('.gr-min', tr);
+  if (m) m.textContent = min === null ? 'Set “Grading for” to see the minimum' : `Minimum ${min} in each area`;
 }
 function drawRows() {
   const rows = gr.open.rows;
@@ -207,18 +230,25 @@ $('#gr-rows').addEventListener('input', e => {
   const row = gr.open.rows[Number(tr.dataset.i)];
   if (AREAS.some(a => a.key === f)) {
     const raw = e.target.value.trim();
-    const v = raw === '' ? null : Math.min(5, Math.max(0, Number(raw)));
-    row[f] = Number.isNaN(v) ? null : v;
-    e.target.className = 'gr-score ' + band(row[f]);
-    const avg = average(row);
-    $('.gr-avg', tr).innerHTML = `<span class="${band(avg)}">${fmt(avg)}</span>`;
+    const v = raw === '' ? NaN : Number(raw);
+    row[f] = Number.isNaN(v) ? null : MARK(v);
+    paintRow(tr, row);
   } else {
     row[f] = e.target.value;
+    if (f === 'target') paintRow(tr, row);
     if (f === 'result') { e.target.className = 'gr-result r-' + (row.result || 'none'); drawRowsCount(); }
   }
   markDirty();
 });
-$('#gr-rows').addEventListener('change', e => { if (e.target.dataset.f === 'result' || e.target.dataset.f === 'target') e.target.dispatchEvent(new Event('input', { bubbles: true })); });
+$('#gr-rows').addEventListener('change', e => {
+  if (e.target.classList.contains('gr-score')) {
+    const v = num(gr.open.rows[Number(e.target.closest('tr').dataset.i)][e.target.dataset.f]);
+    const shown = v === null ? '' : String(v);
+    if (e.target.value.trim() !== shown) {
+      if (e.target.value.trim() !== '') toast(`Marks are out of 5, in halves: saved as ${shown}`);
+      e.target.value = shown;
+    }
+  } if (e.target.dataset.f === 'result' || e.target.dataset.f === 'target') e.target.dispatchEvent(new Event('input', { bubbles: true })); });
 function drawRowsCount() {
   const rows = gr.open.rows;
   const counts = resultCounts(rows);
