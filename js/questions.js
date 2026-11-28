@@ -99,12 +99,13 @@ export const QUESTIONS = [
   },
   {
     grade: 'purple', title: 'Purple belt', rank: '5th Kyu',
-    focus: 'Intermediate II. Focus: Ren Mae Geri, Empi and Uraken in Kiba Dachi, Kakiwake Uke, Heian Yondan, Kaeshi Ippon Kumite, Kihon Ippon Kumite up to 5, and the Dojo Kun.',
+    focus: 'Intermediate II. Focus: Ren Mae Geri, Empi and Uraken in Kiba Dachi, Kakiwake Uke, Heian Yondan and Heian Godan, Kaeshi Ippon Kumite, Kihon Ippon Kumite up to 5, and the Dojo Kun.',
     technical: [
       'Show me Ren Mae Geri. How do you keep your balance between the two kicks?',
       'Show me Empi Uchi in Kiba Dachi, then Uraken. What is the target for each?',
       'Show me Kakiwake Uke. What attack is it designed against?',
       'Show me Heian Yondan. Where is the knee strike, and what is your hand doing at the same time?',
+      'Show me Heian Godan. Where is the jump, and how do you land so you are ready for the next move?',
       'Show me Kaeshi Ippon Kumite. What is the "return" in it?',
       'Show me Kihon Ippon Kumite Jodan and Chudan 4 and 5.',
       '!Show me Kiba Dachi and then shift your weight. Where should your weight be, and how do you know if it’s wrong?',
@@ -120,11 +121,12 @@ export const QUESTIONS = [
   },
   {
     grade: 'purple1', title: 'Purple stripe', rank: '4th Kyu',
-    focus: 'The last intermediate grade, and the step before brown. Same theory as purple, asked more deeply. Focus: all intermediate kihon moving forward and back, Heian Yondan to a high standard, and Kihon Ippon Kumite Jodan and Chudan 1 to 5.',
+    focus: 'The last intermediate grade, and the step before brown. Same theory as purple, asked more deeply. Focus: all intermediate kihon moving forward and back, Heian Yondan and Heian Godan to a high standard, and Kihon Ippon Kumite Jodan and Chudan 1 to 5.',
     technical: [
       'Show me Morote Uke. Why does the second arm support the first?',
       'Show me Ude Uke, Empi Uchi in Kiba Dachi, then Uraken, as one combination, both sides.',
       'Show me Heian Yondan slowly, then at full speed. Which moves change most at speed?',
+      'Show me Heian Godan. What is the Mikazuki Geri into Empi Uchi sequence for?',
       'Show me Kihon Ippon Kumite Jodan 1 to 5 against a partner who attacks for real.',
       'What happens to your stance if you block before your feet have arrived?',
       '!Show me any block from Heian Yondan as a strike instead of a block.',
@@ -140,7 +142,7 @@ export const QUESTIONS = [
   },
   {
     grade: 'brown', title: 'Brown belt', rank: '3rd Kyu',
-    focus: 'Advanced I. All kihon moving forward, back and in four directions. Focus: Mikazuki Geri and Ushiro Geri, Heian Godan, Tekki Shodan, Bassai Dai, Gedan and Mawashi/Kekomi Kihon Ippon Kumite, Jiyu Ippon Kumite, and the twisting and posture principles.',
+    focus: 'Advanced I. All kihon moving forward, back and in four directions. Focus: Mikazuki Geri and Ushiro Geri, Tekki Shodan, Bassai Dai, Gedan and Mawashi/Kekomi Kihon Ippon Kumite, Jiyu Ippon Kumite, and the twisting and posture principles.',
     technical: [
       'Show me Mikazuki Geri and Ushiro Geri. Where are you looking during Ushiro Geri?',
       'Show me your kihon in four directions. What stays the same every time you turn?',

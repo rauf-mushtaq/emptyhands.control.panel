@@ -540,12 +540,25 @@ const hardOf = t => t.startsWith('!');
 const plain = t => (hardOf(t) ? t.slice(1) : t);
 const qList = (items, label) => `<ol class="gq-list">${items.map(t =>
   `<li${hardOf(t) ? ' class="is-hard"' : ''}>${hardOf(t) ? `<span class="gq-hard">${label}</span> ` : ''}${esc(plain(t))}</li>`).join('')}</ol>`;
+// The syllabus for one belt, as on the grading sheet: each line that has something for this belt,
+// with this belt's part in its colour and the rest (from other belts) in grey.
+const SYL_GROUPS = [['Kihon', ['Kihon']], ['Kicks', ['Kicks']], ['Kumite', ['Kumite']], ['Kata', ['Kata']], ['Theory', ['Theory & CPD', 'Supplementary']]];
+function beltSyllabus(grade) {
+  const c = BELT_OF[grade] || grade;
+  const mine = b => b === c || b === 'all';
+  return SYL_GROUPS.map(([label, areas]) => [label, SYLLABUS.filter(g => areas.includes(g.area)).flatMap(g => g.items)
+    .filter(it => it.some(([b]) => mine(b)))
+    .map(it => it.map(([b, t]) => (mine(b) ? `<b class="syl-t b-${b}">${esc(t)}</b>` : `<span class="gq-other">${esc(t)}</span>`)).join(''))]);
+}
+const NOTHING_NEW = '<span class="gq-other">Everything from the belts before, to a higher standard</span>';
 function drawQuestions() {
   $('#gq-pick').innerHTML = QUESTIONS.map(q => `<button type="button" class="syl-belt" role="tab" data-gq="${q.grade}" aria-selected="${q.grade === gq.grade}" aria-pressed="${q.grade === gq.grade}"><span class="syl-dot b-${BELT_OF[q.grade] || q.grade}${/1|2/.test(q.grade) ? ' is-stripe' : ''}"></span>${esc(q.title)}</button>`).join('');
   const q = QUESTIONS.find(x => x.grade === gq.grade);
   $('#gq-grade').style.setProperty('--belt', `var(--gq-${BELT_OF[q.grade] || q.grade})`);
   $('#gq-grade').innerHTML = `<header class="gq-head"><div><p class="eyebrow">${esc(q.rank)} · minimum ${MINIMUM[q.grade]} in each area</p><h2>${esc(q.title)}</h2></div></header>
     <p class="gq-focus">${esc(q.focus)}</p>
+    <section class="gq-sec"><h3>Syllabus for this belt <small>This belt’s part is in colour; grey is from other belts</small></h3>
+      <dl class="syl-areas gq-syl">${beltSyllabus(q.grade).map(([label, lines]) => `<dt>${label}</dt><dd><ul>${(lines.length ? lines : [NOTHING_NEW]).map(l => `<li>${l}</li>`).join('')}</ul></dd>`).join('')}</dl></section>
     <section class="gq-sec"><h3>Technical <small>Ask while they demonstrate</small></h3>${qList(q.technical, 'Hard')}</section>
     <section class="gq-sec"><h3>Theory <small>Ask kneeling, after the practical</small></h3>${qList(q.theory, 'Hard')}</section>
     ${q.scenarios ? `<section class="gq-sec gq-nowin"><h3>No-win scenarios <small>${esc(q.scenariosNote)}</small></h3><ol class="gq-list">${q.scenarios.map(([t, look]) =>
@@ -558,160 +571,12 @@ $('#gq-pick').addEventListener('click', e => {
   gq.grade = b.dataset.gq;
   try { localStorage.setItem('eh-gq-grade', gq.grade); } catch {}
   drawQuestions();
-
-// ---- printing the questions: A4 portrait, each belt starting on a new page, with a box to tick
-// each question asked. Pages are filled by measuring each question, so none is split between pages.
-const MM = 96 / 25.4;
-const PAGE_ROOM = 270 * MM; // A4 height less 12mm margins, with a little spare
-const gqpQ = (n, t, label, look) => `<div class="gqp-b gqp-q${hardOf(t) ? ' is-hard' : ''}"><span class="gqp-box"></span><span class="gqp-n">${n}.</span><div>${hardOf(t) ? `<b class="gqp-hard">${label}</b>` : ''}${esc(plain(t))}${look ? `<p class="gqp-look"><b>Look for:</b> ${esc(look)}</p>` : ''}</div></div>`;
-const gqpSec = (t, note) => `<div class="gqp-b gqp-sec"><h2>${t}</h2>${note ? `<small>${esc(note)}</small>` : ''}</div>`;
-function gqpHead(q, cont) {
-  return `<div class="gqp-b"><header class="pp-head gqp-head" style="--belt:var(--gq-${BELT_OF[q.grade] || q.grade})">
-    <img src="assets/img/logo-light.png" alt="" class="pp-logo">
-    <div class="pp-title"><p class="pp-eyebrow">EmptyHands KaraTe School · Grading questions${cont ? ' · continued' : ''}</p>
-      <h1>${esc(q.title)} <small>${esc(q.rank)} · minimum ${MINIMUM[q.grade]} out of ${MAX_MARK}</small></h1>
-      ${cont ? '' : `<p class="pp-sub">${esc(q.focus)}</p>`}</div></header></div>`;
-}
-function gqpBlocks(q) {
-  const out = [{ html: gqpSec('Technical', 'Ask while they demonstrate'), keep: true }];
-  q.technical.forEach((t, i) => out.push({ html: gqpQ(i + 1, t, 'Hard') }));
-  out.push({ html: gqpSec('Theory', 'Ask kneeling, after the practical'), keep: true });
-  q.theory.forEach((t, i) => out.push({ html: gqpQ(i + 1, t, 'Hard') }));
-  if (q.scenarios) {
-    out.push({ html: gqpSec('No-win scenarios', q.scenariosNote), keep: true });
-    q.scenarios.forEach(([t, look], i) => out.push({ html: gqpQ(i + 1, t, 'Very hard', look) }));
-  }
-  return out;
-}
-function questionPages(list) {
-  const host = document.createElement('div');
-  host.className = 'pp-render';
-  host.setAttribute('aria-hidden', 'true');
-  document.body.append(host);
-  const pages = [];
-  try {
-    for (const q of list) {
-      const blocks = gqpBlocks(q);
-      host.innerHTML = `<div class="gr-paper pp-sheet is-portrait is-measure">${gqpHead(q, false)}${gqpHead(q, true)}${blocks.map(b => b.html).join('')}</div>`;
-      const h = [...host.firstElementChild.children].map(el => el.getBoundingClientRect().height);
-      const [first, cont] = h;
-      let page = [gqpHead(q, false)], used = first, any = false;
-      blocks.forEach((b, i) => {
-        const need = h[i + 2] + (b.keep && blocks[i + 1] ? h[i + 3] : 0);
-        if (any && used + need > PAGE_ROOM) { pages.push(page.join('')); page = [gqpHead(q, true)]; used = cont; any = false; }
-        page.push(b.html); used += h[i + 2]; any = !b.keep || any;
-      });
-      pages.push(page.join(''));
-    }
-  } finally { host.remove(); }
-  return pages;
-}
-async function printQuestions(all, btn) {
-  const list = all ? QUESTIONS : QUESTIONS.filter(q => q.grade === gq.grade);
-  if (document.fonts) await document.fonts.ready;
-  const pages = questionPages(list);
-  if (!isIOS) {
-    const paper = $('#gr-paper');
-    paper.innerHTML = pages.map(p => `<section class="pp-page">${p}</section>`).join('');
-    paper.classList.add('is-portrait');
-    paper.hidden = false;
-    document.body.classList.add('printing-paper');
-    const logos = [...paper.querySelectorAll('img')].filter(img => !img.complete);
-    await Promise.all(logos.map(img => new Promise(r => { img.onload = img.onerror = r; })));
-    print();
-    return;
-  }
-  const what = all ? 'Grading questions' : `Grading questions ${list[0].title}`;
-  await busy(btn, async () => {
-    try {
-      pdfFile = await makePdf(pages, what + '.pdf', { portrait: true });
-    } catch (err) { console.warn(err); pdfFile = null; toast('Couldn’t make the PDF. Please check your connection and try again.', 'bad'); return; }
-    $('#pdf-title').textContent = 'Your questions are ready';
-    $('#pdf-dialog').showModal();
-  });
-}
-$('#gq-print').addEventListener('click', e => printQuestions(false, e.currentTarget));
-$('#gq-print-all').addEventListener('click', e => printQuestions(true, e.currentTarget));
 });
 function showGradingTab(tab) {
   document.querySelectorAll('[data-grtab]').forEach(b => b.setAttribute('aria-selected', b.dataset.grtab === tab));
   $('#gr-sheets').hidden = tab !== 'sheets';
   $('#gr-questions').hidden = tab !== 'questions';
   if (tab === 'questions') drawQuestions();
-
-// ---- printing the questions: A4 portrait, each belt starting on a new page, with a box to tick
-// each question asked. Pages are filled by measuring each question, so none is split between pages.
-const MM = 96 / 25.4;
-const PAGE_ROOM = 270 * MM; // A4 height less 12mm margins, with a little spare
-const gqpQ = (n, t, label, look) => `<div class="gqp-b gqp-q${hardOf(t) ? ' is-hard' : ''}"><span class="gqp-box"></span><span class="gqp-n">${n}.</span><div>${hardOf(t) ? `<b class="gqp-hard">${label}</b>` : ''}${esc(plain(t))}${look ? `<p class="gqp-look"><b>Look for:</b> ${esc(look)}</p>` : ''}</div></div>`;
-const gqpSec = (t, note) => `<div class="gqp-b gqp-sec"><h2>${t}</h2>${note ? `<small>${esc(note)}</small>` : ''}</div>`;
-function gqpHead(q, cont) {
-  return `<div class="gqp-b"><header class="pp-head gqp-head" style="--belt:var(--gq-${BELT_OF[q.grade] || q.grade})">
-    <img src="assets/img/logo-light.png" alt="" class="pp-logo">
-    <div class="pp-title"><p class="pp-eyebrow">EmptyHands KaraTe School · Grading questions${cont ? ' · continued' : ''}</p>
-      <h1>${esc(q.title)} <small>${esc(q.rank)} · minimum ${MINIMUM[q.grade]} out of ${MAX_MARK}</small></h1>
-      ${cont ? '' : `<p class="pp-sub">${esc(q.focus)}</p>`}</div></header></div>`;
-}
-function gqpBlocks(q) {
-  const out = [{ html: gqpSec('Technical', 'Ask while they demonstrate'), keep: true }];
-  q.technical.forEach((t, i) => out.push({ html: gqpQ(i + 1, t, 'Hard') }));
-  out.push({ html: gqpSec('Theory', 'Ask kneeling, after the practical'), keep: true });
-  q.theory.forEach((t, i) => out.push({ html: gqpQ(i + 1, t, 'Hard') }));
-  if (q.scenarios) {
-    out.push({ html: gqpSec('No-win scenarios', q.scenariosNote), keep: true });
-    q.scenarios.forEach(([t, look], i) => out.push({ html: gqpQ(i + 1, t, 'Very hard', look) }));
-  }
-  return out;
-}
-function questionPages(list) {
-  const host = document.createElement('div');
-  host.className = 'pp-render';
-  host.setAttribute('aria-hidden', 'true');
-  document.body.append(host);
-  const pages = [];
-  try {
-    for (const q of list) {
-      const blocks = gqpBlocks(q);
-      host.innerHTML = `<div class="gr-paper pp-sheet is-portrait is-measure">${gqpHead(q, false)}${gqpHead(q, true)}${blocks.map(b => b.html).join('')}</div>`;
-      const h = [...host.firstElementChild.children].map(el => el.getBoundingClientRect().height);
-      const [first, cont] = h;
-      let page = [gqpHead(q, false)], used = first, any = false;
-      blocks.forEach((b, i) => {
-        const need = h[i + 2] + (b.keep && blocks[i + 1] ? h[i + 3] : 0);
-        if (any && used + need > PAGE_ROOM) { pages.push(page.join('')); page = [gqpHead(q, true)]; used = cont; any = false; }
-        page.push(b.html); used += h[i + 2]; any = !b.keep || any;
-      });
-      pages.push(page.join(''));
-    }
-  } finally { host.remove(); }
-  return pages;
-}
-async function printQuestions(all, btn) {
-  const list = all ? QUESTIONS : QUESTIONS.filter(q => q.grade === gq.grade);
-  if (document.fonts) await document.fonts.ready;
-  const pages = questionPages(list);
-  if (!isIOS) {
-    const paper = $('#gr-paper');
-    paper.innerHTML = pages.map(p => `<section class="pp-page">${p}</section>`).join('');
-    paper.classList.add('is-portrait');
-    paper.hidden = false;
-    document.body.classList.add('printing-paper');
-    const logos = [...paper.querySelectorAll('img')].filter(img => !img.complete);
-    await Promise.all(logos.map(img => new Promise(r => { img.onload = img.onerror = r; })));
-    print();
-    return;
-  }
-  const what = all ? 'Grading questions' : `Grading questions ${list[0].title}`;
-  await busy(btn, async () => {
-    try {
-      pdfFile = await makePdf(pages, what + '.pdf', { portrait: true });
-    } catch (err) { console.warn(err); pdfFile = null; toast('Couldn’t make the PDF. Please check your connection and try again.', 'bad'); return; }
-    $('#pdf-title').textContent = 'Your questions are ready';
-    $('#pdf-dialog').showModal();
-  });
-}
-$('#gq-print').addEventListener('click', e => printQuestions(false, e.currentTarget));
-$('#gq-print-all').addEventListener('click', e => printQuestions(true, e.currentTarget));
 }
 document.querySelector('.gr-tabs').addEventListener('click', e => {
   const b = e.target.closest('[data-grtab]');
@@ -733,7 +598,9 @@ function gqpHead(q, cont) {
       ${cont ? '' : `<p class="pp-sub">${esc(q.focus)}</p>`}</div></header></div>`;
 }
 function gqpBlocks(q) {
-  const out = [{ html: gqpSec('Technical', 'Ask while they demonstrate'), keep: true }];
+  const out = [{ html: gqpSec('Syllabus for this belt', 'This belt’s part is in colour; grey is from other belts'), keep: true }];
+  beltSyllabus(q.grade).forEach(([label, lines]) => out.push({ html: `<div class="gqp-b gqp-syl"><b class="gqp-area">${label}</b><ul>${(lines.length ? lines : [NOTHING_NEW]).map(l => `<li>${l}</li>`).join('')}</ul></div>` }));
+  out.push({ html: gqpSec('Technical', 'Ask while they demonstrate'), keep: true });
   q.technical.forEach((t, i) => out.push({ html: gqpQ(i + 1, t, 'Hard') }));
   out.push({ html: gqpSec('Theory', 'Ask kneeling, after the practical'), keep: true });
   q.theory.forEach((t, i) => out.push({ html: gqpQ(i + 1, t, 'Hard') }));

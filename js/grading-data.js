@@ -44,7 +44,7 @@ export const SYLLABUS = [
     [['nidan', 'Mae Geri / Keage Geri · Mawashi Geri, Yoko Kekomi Geri · Mikazuki Geri / Ushiro Uchi Mikazuki Geri / Ushiro Geri · Ashi Barai / Ushiro Ashi Barai · any jump kick of your choice']],
   ] },
   { area: 'Kata', items: [
-    [['red', 'Taikyoku Shodan / '], ['orange', 'Sandan & Heian Shodan'], ['yellow', ' / Nidan'], ['green', ' / Sandan / '], ['purple', 'Yondan / '], ['brown', 'Godan, Tekki Shodan, Bassai Dai'], ['black', ' / Kanku Dai, optional kata']],
+    [['red', 'Taikyoku Shodan / '], ['orange', 'Sandan & Heian Shodan'], ['yellow', ' / Nidan'], ['green', ' / Sandan / '], ['purple', 'Yondan / Godan, '], ['brown', 'Tekki Shodan, Bassai Dai'], ['black', ' / Kanku Dai, optional kata']],
     [['nidan', 'Mandatory (at least two): Enpi, Koryu Shaolin Kata, Tensho, Jion, Jiin, Jitte · optional: Bassai Sho, Kanku Sho, Gankaku · basic bunkai from any Shodan kata']],
   ] },
   { area: 'Kumite', items: [
