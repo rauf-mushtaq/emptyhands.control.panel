@@ -6,7 +6,7 @@
 export const QUESTION_NOTES = [
   'Grade the belt they are going for. A student grading for yellow belt answers the yellow belt questions, and should still know everything from the grades below.',
   'Ask 3 to 5 questions per student, not all of them: one or two technical, one or two theory, and a Hard one for strong candidates.',
-  'Mark the answers into Supplementary on the grading sheet (stances and terminology, etiquette and spirit, theory), out of 4, against the minimum for the grade.',
+  'Mark the answers into Supplementary on the grading sheet (stances and terminology, etiquette and spirit, theory), out of 5, against the minimum for the grade.',
   'For Shodan and Nidan, the no-win scenarios have no right answer. Mark the reasoning: honesty, restraint, responsibility to others, and how well the student lives the Dojo Kun under pressure.',
 ];
 

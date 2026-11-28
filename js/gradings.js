@@ -1,4 +1,4 @@
-// Grading record sheets (Sensei panel): one sheet per grading, with each student's marks out of 4
+// Grading record sheets (Sensei panel): one sheet per grading, with each student's marks out of 5
 // for Kihon, Kihon kicks, Kata, Kumite and Supplementary, their result and comments. Sensei can
 // start a new sheet, edit any sheet, or import the Excel grading sheet (read in the browser).
 import { $, esc, GRADES, toast, busy, todayKey, dateOf } from './common.js';
@@ -51,7 +51,7 @@ const rowBelt = r => r.target || (r.uid ? nextBelt((students().find(x => x.id ==
 const minFor = r => { const b = rowBelt(r); return b in MINIMUM ? MINIMUM[b] : null; };
 // Green when a mark meets the minimum for the student's grade, red when it's below.
 const band = (v, min) => (v === null || min === null ? '' : v >= min ? 's-hi' : 's-lo');
-const MARK = v => Math.round(Math.min(MAX_MARK, Math.max(0, v)) * 2) / 2; // out of 4, in halves
+const MARK = v => Math.round(Math.min(MAX_MARK, Math.max(0, v)) * 2) / 2; // out of MAX_MARK, in halves
 const fmt = v => (v === null ? '—' : (Math.round(v * 10) / 10).toString());
 const monthDay = key => {
   if (!key) return { d: '?', m: 'No date' };
@@ -144,7 +144,7 @@ function rowHTML(r, i) {
     </td>
     ${AREAS.map(a => {
       const v = num(r[a.key]);
-      return `<td data-th="${a.short}" class="gr-s"><input class="gr-score ${band(v, min)}" data-f="${a.key}" type="number" inputmode="decimal" min="0" max="4" step="0.5" value="${v === null ? '' : v}" aria-label="${esc(a.label)} mark${r.name ? ' for ' + esc(r.name) : ''}, out of 4"></td>`;
+      return `<td data-th="${a.short}" class="gr-s"><input class="gr-score ${band(v, min)}" data-f="${a.key}" type="number" inputmode="decimal" min="0" max="${MAX_MARK}" step="0.5" value="${v === null ? '' : v}" aria-label="${esc(a.label)} mark${r.name ? ' for ' + esc(r.name) : ''}, out of ${MAX_MARK}"></td>`;
     }).join('')}
     <td data-th="Average" class="gr-avg">${avgHTML(r, avg, min)}</td>
     <td data-th="Result"><select class="gr-result r-${esc(r.result || 'none')}" data-f="result" aria-label="Result"><option value="">—</option>${Object.entries(RESULTS).map(([k, v]) => `<option value="${k}"${r.result === k ? ' selected' : ''}>${v}</option>`).join('')}</select></td>
@@ -200,7 +200,7 @@ $('#gr-rows').addEventListener('input', e => {
   if (AREAS.some(a => a.key === f)) {
     let raw = e.target.value.trim();
     // Marks can't go above 4: anything higher is put back to 4 as it's typed.
-    if (raw !== '' && Number(raw) > MAX_MARK) { e.target.value = raw = String(MAX_MARK); toast('Marks are out of 4, so the highest is 4'); }
+    if (raw !== '' && Number(raw) > MAX_MARK) { e.target.value = raw = String(MAX_MARK); toast(`Marks are out of ${MAX_MARK}, so the highest is ${MAX_MARK}`); }
     const v = raw === '' ? NaN : Number(raw);
     row[f] = Number.isNaN(v) ? null : MARK(v);
     paintRow(tr, row);
@@ -216,7 +216,7 @@ $('#gr-rows').addEventListener('change', e => {
     const v = num(gr.open.rows[Number(e.target.closest('tr').dataset.i)][e.target.dataset.f]);
     const shown = v === null ? '' : String(v);
     if (e.target.value.trim() !== shown) {
-      if (e.target.value.trim() !== '') toast(`Marks are out of 4, in halves: saved as ${shown}`);
+      if (e.target.value.trim() !== '') toast(`Marks are out of ${MAX_MARK}, in halves: saved as ${shown}`);
       e.target.value = shown;
     }
   } if (e.target.dataset.f === 'result' || e.target.dataset.f === 'target') e.target.dispatchEvent(new Event('input', { bubbles: true })); });
@@ -301,7 +301,7 @@ $('#gr-save').addEventListener('click', e => busy(e.currentTarget, () => saveShe
 function resultsFor(g) {
   return g.rows.filter(r => r.uid).map(r => ({
     uid: r.uid, date: g.date, title: g.title || '', grades: g.grades || '', type: g.type,
-    belt: rowBelt(r), min: minFor(r), result: r.result || '', comments: r.comments || '', average: average(r),
+    belt: rowBelt(r), min: minFor(r), result: r.result || '', comments: r.comments || '', average: average(r), outOf: MAX_MARK,
     marks: Object.fromEntries(AREAS.map(a => [a.key, num(r[a.key])])),
   }));
 }
@@ -402,6 +402,7 @@ addEventListener('afterprint', () => {
   if (!document.body.classList.contains('printing-paper')) return;
   document.body.classList.remove('printing-paper');
   $('#gr-paper').hidden = true;
+  $('#gr-paper').classList.remove('is-portrait');
 });
 // Printing (button or the browser's own Print): show the guidelines and let comments grow to fit.
 let guideWas = false;
@@ -557,15 +558,237 @@ $('#gq-pick').addEventListener('click', e => {
   gq.grade = b.dataset.gq;
   try { localStorage.setItem('eh-gq-grade', gq.grade); } catch {}
   drawQuestions();
+
+// ---- printing the questions: A4 portrait, each belt starting on a new page, with a box to tick
+// each question asked. Pages are filled by measuring each question, so none is split between pages.
+const MM = 96 / 25.4;
+const PAGE_ROOM = 270 * MM; // A4 height less 12mm margins, with a little spare
+const gqpQ = (n, t, label, look) => `<div class="gqp-b gqp-q${hardOf(t) ? ' is-hard' : ''}"><span class="gqp-box"></span><span class="gqp-n">${n}.</span><div>${hardOf(t) ? `<b class="gqp-hard">${label}</b>` : ''}${esc(plain(t))}${look ? `<p class="gqp-look"><b>Look for:</b> ${esc(look)}</p>` : ''}</div></div>`;
+const gqpSec = (t, note) => `<div class="gqp-b gqp-sec"><h2>${t}</h2>${note ? `<small>${esc(note)}</small>` : ''}</div>`;
+function gqpHead(q, cont) {
+  return `<div class="gqp-b"><header class="pp-head gqp-head" style="--belt:var(--gq-${BELT_OF[q.grade] || q.grade})">
+    <img src="assets/img/logo-light.png" alt="" class="pp-logo">
+    <div class="pp-title"><p class="pp-eyebrow">EmptyHands KaraTe School · Grading questions${cont ? ' · continued' : ''}</p>
+      <h1>${esc(q.title)} <small>${esc(q.rank)} · minimum ${MINIMUM[q.grade]} out of ${MAX_MARK}</small></h1>
+      ${cont ? '' : `<p class="pp-sub">${esc(q.focus)}</p>`}</div></header></div>`;
+}
+function gqpBlocks(q) {
+  const out = [{ html: gqpSec('Technical', 'Ask while they demonstrate'), keep: true }];
+  q.technical.forEach((t, i) => out.push({ html: gqpQ(i + 1, t, 'Hard') }));
+  out.push({ html: gqpSec('Theory', 'Ask kneeling, after the practical'), keep: true });
+  q.theory.forEach((t, i) => out.push({ html: gqpQ(i + 1, t, 'Hard') }));
+  if (q.scenarios) {
+    out.push({ html: gqpSec('No-win scenarios', q.scenariosNote), keep: true });
+    q.scenarios.forEach(([t, look], i) => out.push({ html: gqpQ(i + 1, t, 'Very hard', look) }));
+  }
+  return out;
+}
+function questionPages(list) {
+  const host = document.createElement('div');
+  host.className = 'pp-render';
+  host.setAttribute('aria-hidden', 'true');
+  document.body.append(host);
+  const pages = [];
+  try {
+    for (const q of list) {
+      const blocks = gqpBlocks(q);
+      host.innerHTML = `<div class="gr-paper pp-sheet is-portrait is-measure">${gqpHead(q, false)}${gqpHead(q, true)}${blocks.map(b => b.html).join('')}</div>`;
+      const h = [...host.firstElementChild.children].map(el => el.getBoundingClientRect().height);
+      const [first, cont] = h;
+      let page = [gqpHead(q, false)], used = first, any = false;
+      blocks.forEach((b, i) => {
+        const need = h[i + 2] + (b.keep && blocks[i + 1] ? h[i + 3] : 0);
+        if (any && used + need > PAGE_ROOM) { pages.push(page.join('')); page = [gqpHead(q, true)]; used = cont; any = false; }
+        page.push(b.html); used += h[i + 2]; any = !b.keep || any;
+      });
+      pages.push(page.join(''));
+    }
+  } finally { host.remove(); }
+  return pages;
+}
+async function printQuestions(all, btn) {
+  const list = all ? QUESTIONS : QUESTIONS.filter(q => q.grade === gq.grade);
+  if (document.fonts) await document.fonts.ready;
+  const pages = questionPages(list);
+  if (!isIOS) {
+    const paper = $('#gr-paper');
+    paper.innerHTML = pages.map(p => `<section class="pp-page">${p}</section>`).join('');
+    paper.classList.add('is-portrait');
+    paper.hidden = false;
+    document.body.classList.add('printing-paper');
+    const logos = [...paper.querySelectorAll('img')].filter(img => !img.complete);
+    await Promise.all(logos.map(img => new Promise(r => { img.onload = img.onerror = r; })));
+    print();
+    return;
+  }
+  const what = all ? 'Grading questions' : `Grading questions ${list[0].title}`;
+  await busy(btn, async () => {
+    try {
+      pdfFile = await makePdf(pages, what + '.pdf', { portrait: true });
+    } catch (err) { console.warn(err); pdfFile = null; toast('Couldn’t make the PDF. Please check your connection and try again.', 'bad'); return; }
+    $('#pdf-title').textContent = 'Your questions are ready';
+    $('#pdf-dialog').showModal();
+  });
+}
+$('#gq-print').addEventListener('click', e => printQuestions(false, e.currentTarget));
+$('#gq-print-all').addEventListener('click', e => printQuestions(true, e.currentTarget));
 });
 function showGradingTab(tab) {
   document.querySelectorAll('[data-grtab]').forEach(b => b.setAttribute('aria-selected', b.dataset.grtab === tab));
   $('#gr-sheets').hidden = tab !== 'sheets';
   $('#gr-questions').hidden = tab !== 'questions';
   if (tab === 'questions') drawQuestions();
+
+// ---- printing the questions: A4 portrait, each belt starting on a new page, with a box to tick
+// each question asked. Pages are filled by measuring each question, so none is split between pages.
+const MM = 96 / 25.4;
+const PAGE_ROOM = 270 * MM; // A4 height less 12mm margins, with a little spare
+const gqpQ = (n, t, label, look) => `<div class="gqp-b gqp-q${hardOf(t) ? ' is-hard' : ''}"><span class="gqp-box"></span><span class="gqp-n">${n}.</span><div>${hardOf(t) ? `<b class="gqp-hard">${label}</b>` : ''}${esc(plain(t))}${look ? `<p class="gqp-look"><b>Look for:</b> ${esc(look)}</p>` : ''}</div></div>`;
+const gqpSec = (t, note) => `<div class="gqp-b gqp-sec"><h2>${t}</h2>${note ? `<small>${esc(note)}</small>` : ''}</div>`;
+function gqpHead(q, cont) {
+  return `<div class="gqp-b"><header class="pp-head gqp-head" style="--belt:var(--gq-${BELT_OF[q.grade] || q.grade})">
+    <img src="assets/img/logo-light.png" alt="" class="pp-logo">
+    <div class="pp-title"><p class="pp-eyebrow">EmptyHands KaraTe School · Grading questions${cont ? ' · continued' : ''}</p>
+      <h1>${esc(q.title)} <small>${esc(q.rank)} · minimum ${MINIMUM[q.grade]} out of ${MAX_MARK}</small></h1>
+      ${cont ? '' : `<p class="pp-sub">${esc(q.focus)}</p>`}</div></header></div>`;
+}
+function gqpBlocks(q) {
+  const out = [{ html: gqpSec('Technical', 'Ask while they demonstrate'), keep: true }];
+  q.technical.forEach((t, i) => out.push({ html: gqpQ(i + 1, t, 'Hard') }));
+  out.push({ html: gqpSec('Theory', 'Ask kneeling, after the practical'), keep: true });
+  q.theory.forEach((t, i) => out.push({ html: gqpQ(i + 1, t, 'Hard') }));
+  if (q.scenarios) {
+    out.push({ html: gqpSec('No-win scenarios', q.scenariosNote), keep: true });
+    q.scenarios.forEach(([t, look], i) => out.push({ html: gqpQ(i + 1, t, 'Very hard', look) }));
+  }
+  return out;
+}
+function questionPages(list) {
+  const host = document.createElement('div');
+  host.className = 'pp-render';
+  host.setAttribute('aria-hidden', 'true');
+  document.body.append(host);
+  const pages = [];
+  try {
+    for (const q of list) {
+      const blocks = gqpBlocks(q);
+      host.innerHTML = `<div class="gr-paper pp-sheet is-portrait is-measure">${gqpHead(q, false)}${gqpHead(q, true)}${blocks.map(b => b.html).join('')}</div>`;
+      const h = [...host.firstElementChild.children].map(el => el.getBoundingClientRect().height);
+      const [first, cont] = h;
+      let page = [gqpHead(q, false)], used = first, any = false;
+      blocks.forEach((b, i) => {
+        const need = h[i + 2] + (b.keep && blocks[i + 1] ? h[i + 3] : 0);
+        if (any && used + need > PAGE_ROOM) { pages.push(page.join('')); page = [gqpHead(q, true)]; used = cont; any = false; }
+        page.push(b.html); used += h[i + 2]; any = !b.keep || any;
+      });
+      pages.push(page.join(''));
+    }
+  } finally { host.remove(); }
+  return pages;
+}
+async function printQuestions(all, btn) {
+  const list = all ? QUESTIONS : QUESTIONS.filter(q => q.grade === gq.grade);
+  if (document.fonts) await document.fonts.ready;
+  const pages = questionPages(list);
+  if (!isIOS) {
+    const paper = $('#gr-paper');
+    paper.innerHTML = pages.map(p => `<section class="pp-page">${p}</section>`).join('');
+    paper.classList.add('is-portrait');
+    paper.hidden = false;
+    document.body.classList.add('printing-paper');
+    const logos = [...paper.querySelectorAll('img')].filter(img => !img.complete);
+    await Promise.all(logos.map(img => new Promise(r => { img.onload = img.onerror = r; })));
+    print();
+    return;
+  }
+  const what = all ? 'Grading questions' : `Grading questions ${list[0].title}`;
+  await busy(btn, async () => {
+    try {
+      pdfFile = await makePdf(pages, what + '.pdf', { portrait: true });
+    } catch (err) { console.warn(err); pdfFile = null; toast('Couldn’t make the PDF. Please check your connection and try again.', 'bad'); return; }
+    $('#pdf-title').textContent = 'Your questions are ready';
+    $('#pdf-dialog').showModal();
+  });
+}
+$('#gq-print').addEventListener('click', e => printQuestions(false, e.currentTarget));
+$('#gq-print-all').addEventListener('click', e => printQuestions(true, e.currentTarget));
 }
 document.querySelector('.gr-tabs').addEventListener('click', e => {
   const b = e.target.closest('[data-grtab]');
   if (b) { showGradingTab(b.dataset.grtab); scrollTo(0, 0); }
 });
 drawQuestions();
+
+// ---- printing the questions: A4 portrait, each belt starting on a new page, with a box to tick
+// each question asked. Pages are filled by measuring each question, so none is split between pages.
+const MM = 96 / 25.4;
+const PAGE_ROOM = 270 * MM; // A4 height less 12mm margins, with a little spare
+const gqpQ = (n, t, label, look) => `<div class="gqp-b gqp-q${hardOf(t) ? ' is-hard' : ''}"><span class="gqp-box"></span><span class="gqp-n">${n}.</span><div>${hardOf(t) ? `<b class="gqp-hard">${label}</b>` : ''}${esc(plain(t))}${look ? `<p class="gqp-look"><b>Look for:</b> ${esc(look)}</p>` : ''}</div></div>`;
+const gqpSec = (t, note) => `<div class="gqp-b gqp-sec"><h2>${t}</h2>${note ? `<small>${esc(note)}</small>` : ''}</div>`;
+function gqpHead(q, cont) {
+  return `<div class="gqp-b"><header class="pp-head gqp-head" style="--belt:var(--gq-${BELT_OF[q.grade] || q.grade})">
+    <img src="assets/img/logo-light.png" alt="" class="pp-logo">
+    <div class="pp-title"><p class="pp-eyebrow">EmptyHands KaraTe School · Grading questions${cont ? ' · continued' : ''}</p>
+      <h1>${esc(q.title)} <small>${esc(q.rank)} · minimum ${MINIMUM[q.grade]} out of ${MAX_MARK}</small></h1>
+      ${cont ? '' : `<p class="pp-sub">${esc(q.focus)}</p>`}</div></header></div>`;
+}
+function gqpBlocks(q) {
+  const out = [{ html: gqpSec('Technical', 'Ask while they demonstrate'), keep: true }];
+  q.technical.forEach((t, i) => out.push({ html: gqpQ(i + 1, t, 'Hard') }));
+  out.push({ html: gqpSec('Theory', 'Ask kneeling, after the practical'), keep: true });
+  q.theory.forEach((t, i) => out.push({ html: gqpQ(i + 1, t, 'Hard') }));
+  if (q.scenarios) {
+    out.push({ html: gqpSec('No-win scenarios', q.scenariosNote), keep: true });
+    q.scenarios.forEach(([t, look], i) => out.push({ html: gqpQ(i + 1, t, 'Very hard', look) }));
+  }
+  return out;
+}
+function questionPages(list) {
+  const host = document.createElement('div');
+  host.className = 'pp-render';
+  host.setAttribute('aria-hidden', 'true');
+  document.body.append(host);
+  const pages = [];
+  try {
+    for (const q of list) {
+      const blocks = gqpBlocks(q);
+      host.innerHTML = `<div class="gr-paper pp-sheet is-portrait is-measure">${gqpHead(q, false)}${gqpHead(q, true)}${blocks.map(b => b.html).join('')}</div>`;
+      const h = [...host.firstElementChild.children].map(el => el.getBoundingClientRect().height);
+      const [first, cont] = h;
+      let page = [gqpHead(q, false)], used = first, any = false;
+      blocks.forEach((b, i) => {
+        const need = h[i + 2] + (b.keep && blocks[i + 1] ? h[i + 3] : 0);
+        if (any && used + need > PAGE_ROOM) { pages.push(page.join('')); page = [gqpHead(q, true)]; used = cont; any = false; }
+        page.push(b.html); used += h[i + 2]; any = !b.keep || any;
+      });
+      pages.push(page.join(''));
+    }
+  } finally { host.remove(); }
+  return pages;
+}
+async function printQuestions(all, btn) {
+  const list = all ? QUESTIONS : QUESTIONS.filter(q => q.grade === gq.grade);
+  if (document.fonts) await document.fonts.ready;
+  const pages = questionPages(list);
+  if (!isIOS) {
+    const paper = $('#gr-paper');
+    paper.innerHTML = pages.map(p => `<section class="pp-page">${p}</section>`).join('');
+    paper.classList.add('is-portrait');
+    paper.hidden = false;
+    document.body.classList.add('printing-paper');
+    const logos = [...paper.querySelectorAll('img')].filter(img => !img.complete);
+    await Promise.all(logos.map(img => new Promise(r => { img.onload = img.onerror = r; })));
+    print();
+    return;
+  }
+  const what = all ? 'Grading questions' : `Grading questions ${list[0].title}`;
+  await busy(btn, async () => {
+    try {
+      pdfFile = await makePdf(pages, what + '.pdf', { portrait: true });
+    } catch (err) { console.warn(err); pdfFile = null; toast('Couldn’t make the PDF. Please check your connection and try again.', 'bad'); return; }
+    $('#pdf-title').textContent = 'Your questions are ready';
+    $('#pdf-dialog').showModal();
+  });
+}
+$('#gq-print').addEventListener('click', e => printQuestions(false, e.currentTarget));
+$('#gq-print-all').addEventListener('click', e => printQuestions(true, e.currentTarget));

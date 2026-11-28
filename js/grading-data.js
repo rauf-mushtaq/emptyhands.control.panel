@@ -11,10 +11,10 @@ export const AREAS = [
 ];
 export const RESULTS = { CP: 'Conditional pass', P: 'Pass', M: 'Merit', D: 'Distinction', F: 'Fail' };
 
-// Marks are out of 4, in halves.
-export const MAX_MARK = 4;
+// Marks are out of 5, in halves.
+export const MAX_MARK = 5;
 
-// The lowest mark (out of 4) a student should get in each area, by the belt they're grading for:
+// The lowest mark (out of 5) a student should get in each area, by the belt they're grading for:
 // white to orange 2.5, yellow to green 3, purple to brown 3.5, brown stripes 3.5, black belt 4.
 export const MINIMUM = { none: 2.5, red: 2.5, orange: 2.5, yellow: 3, green: 3, purple: 3.5, purple1: 3.5, brown: 3.5, brown1: 3.5, brown2: 3.5, dan: 4, nidan: 4 };
 export const MINIMUM_BANDS = [['White to orange', 2.5], ['Yellow to green', 3], ['Purple to brown', 3.5], ['Brown stripes and above', 3.5], ['Black belt and Nidan', 4]];
