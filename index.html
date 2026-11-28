@@ -351,6 +351,11 @@
 
   <!-- Grading record sheets -->
   <section class="view" id="view-gradings" hidden>
+    <div class="chips syl-tabs gr-tabs no-print" role="tablist" aria-label="Gradings">
+      <button type="button" class="chip" role="tab" data-grtab="sheets" aria-selected="true" aria-controls="gr-sheets">Grading sheets</button>
+      <button type="button" class="chip" role="tab" data-grtab="questions" aria-selected="false" aria-controls="gr-questions">Theory Questions</button>
+    </div>
+    <div id="gr-sheets" role="tabpanel">
     <div id="gr-list-view">
       <div class="view-head">
         <div><p class="eyebrow">Grading record sheets</p><h1>Gradings</h1></div>
@@ -417,6 +422,19 @@
         <p class="fine"><b>Standard expected:</b> Beginners (white to red) = Pass · Intermediate (yellow to purple stripe) = Merit · Advanced (all brown belts) = Distinction · Yudansha (all black belts) = Yudansha standard.</p>
       </details>
       <p class="row-actions no-print"><button class="linkish danger" id="gr-delete" type="button">Delete this grading sheet</button></p>
+    </div>
+    </div>
+
+    <div id="gr-questions" role="tabpanel" hidden>
+      <div class="view-head">
+        <div><p class="eyebrow">Questions to ask at a grading</p><h1>Theory Questions</h1></div>
+      </div>
+      <details class="card gq-notes">
+        <summary>How to use these questions</summary>
+        <ul class="plain" id="gq-notes"></ul>
+      </details>
+      <div class="syl-key gq-pick" id="gq-pick" role="tablist" aria-label="Grade they are going for"></div>
+      <article class="card gq-grade" id="gq-grade" role="tabpanel" aria-live="polite"></article>
     </div>
   </section>
 

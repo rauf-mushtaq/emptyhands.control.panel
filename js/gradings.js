@@ -7,6 +7,7 @@ import { readXlsx } from './xlsx.js';
 import { AREAS, RESULTS, MAX_MARK, MINIMUM, SYLLABUS, syllabusHTML } from './grading-data.js';
 import { paperPages, resultsPages } from './paper.js';
 import { makePdf } from './pdf.js';
+import { QUESTIONS, QUESTION_NOTES } from './questions.js';
 
 
 let ctx; // { api: () => api, students: () => [...], savedName: () => '' }
@@ -528,3 +529,43 @@ $('#gr-import').addEventListener('change', async e => {
     openGrading(first);
   } catch (err) { toast(errorText(err), 'bad'); }
 });
+
+// ---- the Theory Questions tab: questions to ask for each grade ----
+const BELT_OF = { purple1: 'purple', brown1: 'brown', brown2: 'brown', dan: 'black' };
+const gq = { grade: 'red' };
+try { const k = localStorage.getItem('eh-gq-grade'); if (QUESTIONS.some(q => q.grade === k)) gq.grade = k; } catch {}
+// A question starting "!" is a Hard one (Very hard for a no-win scenario).
+const hardOf = t => t.startsWith('!');
+const plain = t => (hardOf(t) ? t.slice(1) : t);
+const qList = (items, label) => `<ol class="gq-list">${items.map(t =>
+  `<li${hardOf(t) ? ' class="is-hard"' : ''}>${hardOf(t) ? `<span class="gq-hard">${label}</span> ` : ''}${esc(plain(t))}</li>`).join('')}</ol>`;
+function drawQuestions() {
+  $('#gq-pick').innerHTML = QUESTIONS.map(q => `<button type="button" class="syl-belt" role="tab" data-gq="${q.grade}" aria-selected="${q.grade === gq.grade}" aria-pressed="${q.grade === gq.grade}"><span class="syl-dot b-${BELT_OF[q.grade] || q.grade}${/1|2/.test(q.grade) ? ' is-stripe' : ''}"></span>${esc(q.title)}</button>`).join('');
+  const q = QUESTIONS.find(x => x.grade === gq.grade);
+  $('#gq-grade').style.setProperty('--belt', `var(--gq-${BELT_OF[q.grade] || q.grade})`);
+  $('#gq-grade').innerHTML = `<header class="gq-head"><div><p class="eyebrow">${esc(q.rank)} · minimum ${MINIMUM[q.grade]} in each area</p><h2>${esc(q.title)}</h2></div></header>
+    <p class="gq-focus">${esc(q.focus)}</p>
+    <section class="gq-sec"><h3>Technical <small>Ask while they demonstrate</small></h3>${qList(q.technical, 'Hard')}</section>
+    <section class="gq-sec"><h3>Theory <small>Ask kneeling, after the practical</small></h3>${qList(q.theory, 'Hard')}</section>
+    ${q.scenarios ? `<section class="gq-sec gq-nowin"><h3>No-win scenarios <small>${esc(q.scenariosNote)}</small></h3><ol class="gq-list">${q.scenarios.map(([t, look]) =>
+      `<li${hardOf(t) ? ' class="is-hard"' : ''}>${hardOf(t) ? '<span class="gq-hard">Very hard</span> ' : ''}${esc(plain(t))}<p class="gq-look"><b>Look for:</b> ${esc(look)}</p></li>`).join('')}</ol></section>` : ''}`;
+}
+$('#gq-notes').innerHTML = QUESTION_NOTES.map(t => `<li>${esc(t)}</li>`).join('');
+$('#gq-pick').addEventListener('click', e => {
+  const b = e.target.closest('[data-gq]');
+  if (!b) return;
+  gq.grade = b.dataset.gq;
+  try { localStorage.setItem('eh-gq-grade', gq.grade); } catch {}
+  drawQuestions();
+});
+function showGradingTab(tab) {
+  document.querySelectorAll('[data-grtab]').forEach(b => b.setAttribute('aria-selected', b.dataset.grtab === tab));
+  $('#gr-sheets').hidden = tab !== 'sheets';
+  $('#gr-questions').hidden = tab !== 'questions';
+  if (tab === 'questions') drawQuestions();
+}
+document.querySelector('.gr-tabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-grtab]');
+  if (b) { showGradingTab(b.dataset.grtab); scrollTo(0, 0); }
+});
+drawQuestions();
