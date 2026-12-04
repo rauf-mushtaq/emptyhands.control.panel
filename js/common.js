@@ -152,6 +152,63 @@ export function licenceFromForm(form) {
   return d;
 }
 
+// ---- Tai Chi Chuan student record: the student's level and the syllabus for each level ----
+// taichi/{uid}: { level, membershipNo, startDate, reached: { beginner: '12/03/2025', ... }, updatedAt }
+export const TAICHI_LEVELS = [
+  { key: 'beginner', name: 'Beginner', items: ['Chi Kung 1', 'Basic warm-up', 'Foundation Form', 'Yin Yang foundation', 'Posture testing'] },
+  { key: 'intermediate', name: 'Intermediate', items: ['Chi Kung 2', 'Intermediate warm-up', 'Long Form', 'Yin Yang: open and close', 'Intermediate posture testing', 'Push hands', 'Tai Chi principles'] },
+  { key: 'advance1', name: 'Advance I', items: ['Chi Kung 3', 'Detailed warm-up', 'Long Form corrections', 'Sensitivity training', 'Double push hands', 'Advanced posture testing', 'Applications'] },
+  { key: 'advance2', name: 'Advance II', items: ['Chi Kung analysis', 'Tai Chi circle', 'Broadsword form', 'Free-style push hands', 'Teng jin training', 'Applications', 'Dynamic push hands'] },
+];
+export const taichiLevelName = key => (TAICHI_LEVELS.find(l => l.key === key) || {}).name || '';
+// The record, laid out like the licence. With `edit`, Sensei can set the level, the student's details
+// and the date each level was reached (Sensei panel); otherwise it's the student's own copy.
+export function taichiRecordHTML(r, p, { edit = false, logo = 'assets/img/logo.png' } = {}) {
+  r = r || {}; const reached = r.reached || {};
+  const cur = TAICHI_LEVELS.findIndex(l => l.key === r.level);
+  const field = (name, value, opts = {}) => edit
+    ? `<input name="${name}" value="${esc(value || '')}" maxlength="${opts.max || 40}"${opts.ph ? ` placeholder="${esc(opts.ph)}"` : ''} aria-label="${esc(opts.label || name)}">`
+    : esc(value || '') || '<span class="tc-none">–</span>';
+  const row = (label, html) => `<tr><th scope="row">${label}</th><td>${html}</td></tr>`;
+  const levelCell = edit
+    ? `<select name="level" aria-label="Current level"><option value="">Not set yet</option>${TAICHI_LEVELS.map(l => `<option value="${l.key}"${l.key === r.level ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</select>`
+    : (cur >= 0 ? `<b class="tc-level-badge">${esc(TAICHI_LEVELS[cur].name)}</b>` : '<span class="tc-none">Sensei will set your level</span>');
+  const details = [
+    row('Student Name', esc(p.name || '')),
+    row('Membership Number', field('membershipNo', r.membershipNo, { ph: 'e.g. EH0002014', label: 'Membership number' })),
+    row('Start Date', field('startDate', r.startDate, { ph: 'e.g. Sept 2024', label: 'Start date' })),
+    row('Current Level', levelCell),
+  ].join('');
+  const levels = TAICHI_LEVELS.map((l, i) => {
+    const state = cur < 0 ? (i === 0 ? 'next' : 'later') : i < cur ? 'done' : i === cur ? 'current' : i === cur + 1 ? 'next' : 'later';
+    const label = { done: 'Completed', current: 'Current level', next: cur < 0 ? 'Starting level' : 'Coming next', later: '' }[state];
+    const date = edit
+      ? `<label class="tc-reached">Reached <input name="reached.${l.key}" value="${esc(reached[l.key] || '')}" maxlength="20" placeholder="dd/mm/yyyy" aria-label="Date ${esc(l.name)} reached"></label>`
+      : (reached[l.key] && (state === 'done' || state === 'current') ? `<span class="tc-reached">Reached ${esc(reached[l.key])}</span>` : '');
+    return `<section class="tc-level tc-level--${state}">
+      <header><span class="tc-step">${i + 1}</span><h4>${esc(l.name)}</h4>${label ? `<span class="tc-state">${state === 'done' ? '✓ ' : ''}${label}</span>` : ''}</header>
+      <ul>${l.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+      ${date}
+    </section>`;
+  }).join('');
+  return `<article class="licence tc-record${edit ? ' licence--edit' : ''}">
+    <header class="lic-head"><img src="${logo}" alt="EmptyHands"><span>Develop – Empower – Inspire</span></header>
+    <h2 class="lic-title">Tai Chi Chuan Student Record <span class="tc-jp" lang="zh">太極拳</span></h2>
+    <table class="lic-details"><tbody>${details}</tbody></table>
+    <h3>Levels</h3>
+    <div class="tc-levels">${levels}</div>
+    <footer class="lic-foot">Yang style · MDA · Copyright © EmptyHands ${new Date().getFullYear()}. All rights reserved.</footer>
+  </article>`;
+}
+export function taichiFromForm(form) {
+  const d = { reached: {} };
+  for (const el of form.querySelectorAll('[name]')) {
+    const v = el.value.trim(); const m = el.name.match(/^reached\.(\w+)$/);
+    if (m) { if (v) d.reached[m[1]] = v; } else d[el.name] = v;
+  }
+  return d;
+}
+
 export const AUDIENCES = {
   all: 'Everyone',
   karate: 'Karate students',

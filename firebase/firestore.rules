@@ -241,6 +241,15 @@ service cloud.firestore {
         && request.resource.data.get('record', {}) is map && request.resource.data.get('record', {}).size() <= 11;
     }
 
+    // Tai Chi student records: Sensei set each student's level; the student can read their own.
+    match /taichi/{uid} {
+      allow read: if isCoach() || (signedIn() && request.auth.uid == uid);
+      allow write: if isCoach()
+        && request.resource.data.keys().hasOnly(['level', 'membershipNo', 'startDate', 'reached', 'updatedAt'])
+        && request.resource.data.get('level', '') in ['', 'beginner', 'intermediate', 'advance1', 'advance2']
+        && request.resource.data.get('reached', {}) is map && request.resource.data.get('reached', {}).size() <= 4;
+    }
+
     // Each Sensei's devices for push notifications (read only by the Cloud Functions otherwise).
     match /coachDevices/{uid} {
       allow read, delete: if isCoach() && request.auth.uid == uid;

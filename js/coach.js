@@ -5,7 +5,7 @@ import { setupGradings, setGradings, drawGradings, gradingsDirty } from './gradi
 import {
   $, $$, esc, GRADES, DISCIPLINES, DOJOS, AUDIENCES, CLASS_CHATS, CLASS_JOURNALS, classChatName, renderYear, legendHTML, loadCalendar, calendarYears,
   noticeIsFor, homeworkIsFor, DEFAULT_FEES, FEE_GROUPS, FEE_LEVELS, paypalLink, longDate,
-  TYPES, countsAsPaid, paysPerLesson, lessonFeeFor, todayKey, whenText, monthKey, monthName, isMonthly, monthlyFeeFor, onApplication, money, PAY_METHODS, payMethod, shortDate, timeAgo, keyOf, download, toast, busy, messageHTML, wireEdits, editing, licenceHTML, licenceFromForm, senseiKey, threadId, threadParts, senseiList, MEDALS, MEDAL_REASONS, medalHTML,
+  TYPES, countsAsPaid, paysPerLesson, lessonFeeFor, todayKey, whenText, monthKey, monthName, isMonthly, monthlyFeeFor, onApplication, money, PAY_METHODS, payMethod, shortDate, timeAgo, keyOf, download, toast, busy, messageHTML, wireEdits, editing, licenceHTML, licenceFromForm, taichiRecordHTML, taichiFromForm, taichiLevelName, senseiKey, threadId, threadParts, senseiList, MEDALS, MEDAL_REASONS, medalHTML,
 } from './common.js';
 
 let api;
@@ -36,6 +36,7 @@ function show(id) {
   if (id === 'homework') drawHomeworkAdmin();
   if (id === 'payments') loadPayments();
   if (id === 'licences') drawLicences();
+  if (id === 'taichirecords') drawTaichiRecords();
   if (id === 'medals') drawAwardStudents();
   if (id === 'register') openRegister();
   if (id === 'gradings') drawGradings();
@@ -193,7 +194,7 @@ async function onAuth(user) {
   if (state.calYears) state.calYears = [...state.calYears, 2026];
   drawHome();
   const start = location.hash.slice(1);
-  const chosen = ['home', 'requests', 'menu', 'notices', 'homework', 'payments', 'students', 'licences', 'register', 'medals', 'calendar', 'coaches'].includes(start);
+  const chosen = ['home', 'requests', 'menu', 'notices', 'homework', 'payments', 'students', 'licences', 'taichirecords', 'register', 'medals', 'calendar', 'coaches'].includes(start);
   if (start === 'payments') loadPayments();
   show(chosen ? start : 'home');
   state.autoStart = false;
@@ -847,7 +848,7 @@ function drawStudents() {
     <td data-th="Joined">${s.createdAt ? new Date(s.createdAt).toLocaleDateString('en-GB') : '—'}</td>
     <td>${s.role !== 'student'
       ? `<button class="linkish" data-restore="${esc(s.id)}">${s.role === 'declined' ? 'Accept' : 'Restore'}</button>`
-      : `<button class="linkish" data-licence="${esc(s.id)}">Licence</button> · <button class="linkish danger" data-remove="${esc(s.id)}">Remove</button>`}</td>
+      : `<button class="linkish" data-licence="${esc(s.id)}">Licence</button>${(s.disciplines || []).includes('taichi') ? ` · <button class="linkish" data-taichi="${esc(s.id)}">Tai Chi record</button>` : ''} · <button class="linkish danger" data-remove="${esc(s.id)}">Remove</button>`}</td>
   </tr>`).join('') || (state.students.length ? '<tr><td colspan="7" class="muted">No students match.</td></tr>' : '');
 }
 $('#student-search').addEventListener('input', drawStudents);
@@ -1101,6 +1102,54 @@ $('#student-rows').addEventListener('click', e => {
   lic.uid = b.dataset.licence;
   show('licences');
   history.replaceState(null, '', '#licences');
+});
+
+// ---- Tai Chi records: each Tai Chi student's level, shown in their app with the syllabus ----
+const tcr = { uid: null };
+const tcStudents = () => state.students.filter(s => s.role === 'student' && (s.disciplines || []).includes('taichi'));
+async function drawTaichiRecords() {
+  const list = tcStudents();
+  $('#tc-empty').hidden = !!list.length;
+  $('#form-taichi').hidden = !list.length; $('#tc-print').hidden = !list.length; $('#tc-student').hidden = !list.length;
+  if (!list.length) return;
+  if (!list.some(s => s.id === tcr.uid)) tcr.uid = list[0].id;
+  $('#tc-student').innerHTML = list.map(s => `<option value="${esc(s.id)}"${s.id === tcr.uid ? ' selected' : ''}>${esc(s.name || s.email)}</option>`).join('');
+  await openTaichi(tcr.uid);
+}
+async function openTaichi(uid) {
+  tcr.uid = uid;
+  const s = state.students.find(x => x.id === uid);
+  $('#tc-sheet').innerHTML = '<p class="muted">Loading…</p>';
+  let data = null;
+  try { data = await api.getTaichi(uid); } catch (err) { toast(errorText(err), 'bad'); }
+  if (tcr.uid !== uid) return;
+  $('#tc-sheet').innerHTML = taichiRecordHTML(data, s, { edit: true, logo: 'assets/img/logo-light.png' });
+}
+$('#tc-student').addEventListener('change', e => openTaichi(e.target.value));
+$('#tc-print').addEventListener('click', () => print());
+// show the level's status straight away when Sensei picks a new one
+$('#tc-sheet').addEventListener('change', e => {
+  if (e.target.name !== 'level') return;
+  const form = $('#form-taichi'), s = state.students.find(x => x.id === tcr.uid);
+  $('#tc-sheet').innerHTML = taichiRecordHTML(taichiFromForm(form), s, { edit: true, logo: 'assets/img/logo-light.png' });
+});
+$('#form-taichi').addEventListener('submit', async e => {
+  e.preventDefault();
+  const form = e.target, s = state.students.find(x => x.id === tcr.uid), d = taichiFromForm(form);
+  showError(form);
+  await busy(form.querySelector('[type=submit]'), async () => {
+    try {
+      await api.saveTaichi(tcr.uid, d);
+      toast(`${s ? s.name : 'Student'}’s Tai Chi record saved${d.level ? ': ' + taichiLevelName(d.level) : ''}`);
+    } catch (err) { showError(form, errorText(err)); }
+  });
+});
+$('#student-rows').addEventListener('click', e => {
+  const b = e.target.closest('[data-taichi]');
+  if (!b) return;
+  tcr.uid = b.dataset.taichi;
+  show('taichirecords');
+  history.replaceState(null, '', '#taichirecords');
 });
 
 // ---- Medals: Sensei award them; each student gets a notification ----

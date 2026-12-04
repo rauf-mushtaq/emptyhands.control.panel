@@ -589,6 +589,30 @@ body.in-chat .chat-compose { flex: none; position: static; }
 .licence--edit .lic-record input, .licence--edit .lic-record select { min-width: 92px; font-size: .86rem; }
 .licence--edit .lic-auth input { display: inline-block; width: min(100%, 420px); margin-top: 4px; }
 .lic-cta .pay-cta-icon { background: var(--ink); font-family: var(--serif); }
+/* Tai Chi student record (student: My Tai Chi record; Sensei: Tai Chi records) */
+.tc-jp { font-family: var(--serif); font-weight: 500; color: var(--bronze); margin-left: 6px; white-space: nowrap; display: inline-block; }
+.tc-none { color: #8a8274; font-style: italic; }
+.tc-level-badge { display: inline-block; padding: 2px 12px; border-radius: 99px; background: var(--seal); color: #fff; font-family: Arial, Helvetica, sans-serif; font-size: .9rem; letter-spacing: .02em; }
+.tc-levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 12px; }
+.tc-level { border: 1px solid #c9c2b4; border-radius: 10px; padding: 12px 14px 12px; background: #fff; font-family: Arial, Helvetica, sans-serif; }
+.tc-level header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.tc-level h4 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 1.1rem; }
+.tc-step { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: .85rem; background: #ece6da; color: #4b463d; }
+.tc-state { margin-left: auto; padding: 2px 10px; border-radius: 99px; font-size: .78rem; font-weight: 700; white-space: nowrap; }
+.tc-level ul { margin: 0; padding-left: 18px; columns: 1; font-size: .9rem; line-height: 1.5; color: #2a2620; }
+.tc-reached { display: block; margin-top: 8px; font-size: .8rem; color: #6b6458; }
+.tc-level--done { background: #f3f8f1; border-color: #bcd5b6; }
+.tc-level--done .tc-step { background: var(--ok); color: #fff; }
+.tc-level--done .tc-state { background: #e1eedf; color: var(--ok); }
+.tc-level--current { border: 2px solid var(--seal); box-shadow: 0 6px 18px -10px rgba(168, 52, 42, .45); }
+.tc-level--current .tc-step { background: var(--seal); color: #fff; }
+.tc-level--current .tc-state { background: var(--seal); color: #fff; }
+.tc-level--next { border-style: dashed; }
+.tc-level--next .tc-state { background: #f3ead8; color: #7a5a1c; }
+.tc-level--later { opacity: .62; }
+.licence--edit .tc-reached input { display: inline-block; width: 130px; min-height: 28px; margin-left: 6px; font-size: .85rem; }
+.licence--edit .tc-level--later { opacity: 1; }
+@media print { .tc-level { break-inside: avoid; } .tc-level--later { opacity: 1; } .tc-level, .tc-level-badge, .tc-step, .tc-state { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 @media print {
   @page { size: A4; margin: 12mm; }
   body { background: #fff !important; padding: 0 !important; height: auto !important; overflow: visible !important; }

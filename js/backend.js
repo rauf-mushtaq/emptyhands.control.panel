@@ -225,6 +225,10 @@ async function firebaseBackend() {
     getLicence: async uid => { const s = await F.getDoc(ref('licences', uid)); return s.exists() ? s.data() : null; },
     saveLicence: (uid, data) => F.setDoc(ref('licences', uid), { ...data, updatedAt: Date.now() }),
     watchLicence: (uid, cb) => F.onSnapshot(ref('licences', uid), s => cb(s.exists() ? s.data() : null), () => cb(null)),
+    // Tai Chi student records (taichi/{uid}): Sensei set the level; each student can read their own.
+    getTaichi: async uid => { const s = await F.getDoc(ref('taichi', uid)); return s.exists() ? s.data() : null; },
+    saveTaichi: (uid, data) => F.setDoc(ref('taichi', uid), { ...data, updatedAt: Date.now() }),
+    watchTaichi: (uid, cb) => F.onSnapshot(ref('taichi', uid), s => cb(s.exists() ? s.data() : null), () => cb(null)),
 
     saveCoaches: emails => F.setDoc(ref('settings', 'coaches'), { emails }, { merge: true }),
     getCoachSettings: async () => { const s = await F.getDoc(ref('settings', 'coaches')); return s.exists() ? s.data() : {}; },
@@ -402,6 +406,9 @@ function demoBackend() {
     getLicence: async uid => load('lic:' + uid, null),
     saveLicence: async (uid, data) => save('lic:' + uid, { ...data, updatedAt: Date.now() }),
     watchLicence: (uid, cb) => watch('lic:' + uid, () => load('lic:' + uid, null), cb),
+    getTaichi: async uid => load('tc:' + uid, null),
+    saveTaichi: async (uid, data) => save('tc:' + uid, { ...data, updatedAt: Date.now() }),
+    watchTaichi: (uid, cb) => watch('tc:' + uid, () => load('tc:' + uid, null), cb),
     saveCoaches: async emails => store('coaches', emails),
     getPayments: async () => load('payments', null),
     getCards: async () => load('cards', null),
