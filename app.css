@@ -1012,6 +1012,22 @@ body.on-home .app-top { display: none; }
 .kata-card small { color: var(--ink-3); font-size: .82rem; }
 .kata-card:hover .kata-tile { transform: translateY(-2px); }
 .kata-card:focus-visible { outline: 3px solid var(--seal); outline-offset: 3px; }
+.kata-jp--stack { writing-mode: horizontal-tb; display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+button.kata-card { padding: 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+/* Tai Chi videos page: each video plays in the app */
+.tc-video { padding: 0; overflow: hidden; }
+.tc-video video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #efe8db; }
+.tc-body { padding: 16px 18px 20px; }
+.tc-body .eyebrow { margin: 0 0 4px; }
+.tc-body h2 { margin: 0 0 8px; font-size: 1.4rem; }
+.tc-body h2 span { color: var(--bronze); font-size: 1.1rem; margin-left: 4px; }
+.tc-body > p { margin: 0 0 12px; color: var(--ink-2); line-height: 1.5; }
+.tc-key { list-style: none; margin: 0; padding: 12px 0 0; border-top: 1px solid var(--line); display: grid; gap: 8px; font-size: .88rem; color: var(--ink-2); }
+.tc-key li { display: flex; align-items: center; gap: 10px; }
+.tc-key i { flex: none; width: 22px; display: grid; place-items: center; }
+.tc-dot::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--seal); box-shadow: 0 0 0 2px #fff; }
+.tc-trail::before { content: ''; width: 22px; height: 4px; border-radius: 4px; background: linear-gradient(90deg, rgba(176,138,62,.15), #b08a3e); }
+.tc-arrow::before { content: '↑'; color: var(--seal); font-weight: 800; font-style: normal; }
 @media (min-width: 900px) {
   .hero { border-radius: 0 0 28px 28px; margin: -24px 0 0; }
   .sheet-body { margin: -34px 0 0; border-radius: 28px; padding: 24px; }

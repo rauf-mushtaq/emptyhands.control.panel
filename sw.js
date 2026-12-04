@@ -10,6 +10,8 @@ self.addEventListener('activate', e => e.waitUntil(
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  // videos stream in ranges; leave them to the browser rather than caching them
+  if (req.destination === 'video' || /\.(mp4|webm|mov)$/i.test(new URL(req.url).pathname)) return;
   // no-cache: always ask the server whether the file changed, so updates show on the next open.
   e.respondWith(fetch(req, { cache: 'no-cache' }).then(res => {
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
