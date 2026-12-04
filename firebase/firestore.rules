@@ -187,6 +187,11 @@ service cloud.firestore {
       allow write: if isCoach();
     }
 
+    // The last student number handed out (students get the next one when they're accepted).
+    match /settings/counters {
+      allow read, write: if isCoach();
+    }
+
     // Whether card / Apple Pay payments are switched on: written by the deploy (see cards.js).
     match /settings/cards {
       allow read: if signedIn();

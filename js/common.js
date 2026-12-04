@@ -103,7 +103,7 @@ export function licenceHTML(l, p, { edit = false, logo = 'assets/img/logo.png', 
     row('Address', field('address', l.address, { max: 200, label: 'Address' })),
     row('Email', esc(p.email || '')),
     row('Phone', esc(p.phone || '')),
-    row('Membership Number', field('membershipNo', l.membershipNo, { max: 40, ph: 'e.g. EH0002014', label: 'Membership number' })),
+    row('Membership Number', p.studentNo ? esc(studentNoText(p.studentNo)) : field('membershipNo', l.membershipNo, { max: 40, ph: 'e.g. EH0002014', label: 'Membership number' })),
     row('Start Date', field('startDate', l.startDate, { max: 40, ph: 'e.g. 2014', label: 'Start date' })),
     row('Membership Renewal', field('renewal', l.renewal, { max: 40, ph: 'e.g. Aug 2026', label: 'Membership renewal' })),
     row('Membership Status', edit
@@ -152,6 +152,9 @@ export function licenceFromForm(form) {
   return d;
 }
 
+// Student numbers: every accepted student (Karate and Tai Chi alike) gets one automatically, EH + 7 digits.
+export const studentNoText = n => (n ? 'EH' + String(n).padStart(7, '0') : '');
+
 // ---- Tai Chi Chuan student record: the student's level and the syllabus for each level ----
 // taichi/{uid}: { level, membershipNo, startDate, reached: { beginner: '12/03/2025', ... }, updatedAt }
 export const TAICHI_LEVELS = [
@@ -166,39 +169,49 @@ export const taichiLevelName = key => (TAICHI_LEVELS.find(l => l.key === key) ||
 export function taichiRecordHTML(r, p, { edit = false, logo = 'assets/img/logo.png' } = {}) {
   r = r || {}; const reached = r.reached || {};
   const cur = TAICHI_LEVELS.findIndex(l => l.key === r.level);
+  const stateOf = i => (cur < 0 ? (i === 0 ? 'next' : 'later') : i < cur ? 'done' : i === cur ? 'current' : i === cur + 1 ? 'next' : 'later');
+  const labelOf = st => ({ done: 'Completed', current: 'Current level', next: cur < 0 ? 'Starting level' : 'Coming next', later: 'Later' })[st];
   const field = (name, value, opts = {}) => edit
     ? `<input name="${name}" value="${esc(value || '')}" maxlength="${opts.max || 40}"${opts.ph ? ` placeholder="${esc(opts.ph)}"` : ''} aria-label="${esc(opts.label || name)}">`
     : esc(value || '') || '<span class="tc-none">–</span>';
   const row = (label, html) => `<tr><th scope="row">${label}</th><td>${html}</td></tr>`;
-  const levelCell = edit
-    ? `<select name="level" aria-label="Current level"><option value="">Not set yet</option>${TAICHI_LEVELS.map(l => `<option value="${l.key}"${l.key === r.level ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</select>`
-    : (cur >= 0 ? `<b class="tc-level-badge">${esc(TAICHI_LEVELS[cur].name)}</b>` : '<span class="tc-none">Sensei will set your level</span>');
+  const number = p.studentNo ? esc(studentNoText(p.studentNo)) : field('membershipNo', r.membershipNo, { ph: 'e.g. EH0002014', label: 'Membership number' });
   const details = [
     row('Student Name', esc(p.name || '')),
-    row('Membership Number', field('membershipNo', r.membershipNo, { ph: 'e.g. EH0002014', label: 'Membership number' })),
+    row('Student Number', number),
     row('Start Date', field('startDate', r.startDate, { ph: 'e.g. Sept 2024', label: 'Start date' })),
-    row('Current Level', levelCell),
+    edit ? row('Current Level', `<select name="level" aria-label="Current level"><option value="">Not set yet</option>${TAICHI_LEVELS.map(l => `<option value="${l.key}"${l.key === r.level ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</select>`) : '',
   ].join('');
-  const levels = TAICHI_LEVELS.map((l, i) => {
-    const state = cur < 0 ? (i === 0 ? 'next' : 'later') : i < cur ? 'done' : i === cur ? 'current' : i === cur + 1 ? 'next' : 'later';
-    const label = { done: 'Completed', current: 'Current level', next: cur < 0 ? 'Starting level' : 'Coming next', later: '' }[state];
-    const date = edit
-      ? `<label class="tc-reached">Reached <input name="reached.${l.key}" value="${esc(reached[l.key] || '')}" maxlength="20" placeholder="dd/mm/yyyy" aria-label="Date ${esc(l.name)} reached"></label>`
-      : (reached[l.key] && (state === 'done' || state === 'current') ? `<span class="tc-reached">Reached ${esc(reached[l.key])}</span>` : '');
-    return `<section class="tc-level tc-level--${state}">
-      <header><span class="tc-step">${i + 1}</span><h4>${esc(l.name)}</h4>${label ? `<span class="tc-state">${state === 'done' ? '✓ ' : ''}${label}</span>` : ''}</header>
-      <ul>${l.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
-      ${date}
-    </section>`;
-  }).join('');
-  return `<article class="licence tc-record${edit ? ' licence--edit' : ''}">
-    <header class="lic-head"><img src="${logo}" alt="EmptyHands"><span>Develop – Empower – Inspire</span></header>
+  const head = `<header class="lic-head"><img src="${logo}" alt="EmptyHands"><span>Develop – Empower – Inspire</span></header>
     <h2 class="lic-title">Tai Chi Chuan Student Record <span class="tc-jp" lang="zh">太極拳</span></h2>
-    <table class="lic-details"><tbody>${details}</tbody></table>
-    <h3>Levels</h3>
-    <div class="tc-levels">${levels}</div>
-    <footer class="lic-foot">Yang style · MDA · Copyright © EmptyHands ${new Date().getFullYear()}. All rights reserved.</footer>
-  </article>`;
+    <table class="lic-details"><tbody>${details}</tbody></table>`;
+  const foot = `<footer class="lic-foot">Yang style · MDA · Copyright © EmptyHands ${new Date().getFullYear()}. All rights reserved.</footer>`;
+  if (edit) {                                                     // Sensei: every level, with a date box each
+    const levels = TAICHI_LEVELS.map((l, i) => { const st = stateOf(i);
+      return `<section class="tc-level tc-level--${st}">
+        <header><span class="tc-step">${i + 1}</span><h4>${esc(l.name)}</h4><span class="tc-state">${st === 'done' ? '✓ ' : ''}${labelOf(st)}</span></header>
+        <ul>${l.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+        <label class="tc-reached">Reached <input name="reached.${l.key}" value="${esc(reached[l.key] || '')}" maxlength="20" placeholder="dd/mm/yyyy" aria-label="Date ${esc(l.name)} reached"></label>
+      </section>`; }).join('');
+    return `<article class="licence tc-record licence--edit">${head}<h3>Levels</h3><div class="tc-levels">${levels}</div>${foot}</article>`;
+  }
+  // Student: their level is the headline; the other levels are smaller, but all still there
+  const focus = cur >= 0 ? cur : 0, L = TAICHI_LEVELS[focus];
+  const track = TAICHI_LEVELS.map((l, i) => `<li class="tc-track--${stateOf(i)}"><span class="tc-dot">${i < cur ? '✓' : i + 1}</span><span class="tc-lbl">${esc(l.name)}</span></li>`).join('');
+  const hero = `<section class="tc-hero">
+      <p class="tc-hero-k">${cur >= 0 ? 'Your level' : 'Your level is not set yet'}</p>
+      <p class="tc-hero-level">${cur >= 0 ? esc(L.name) : 'Coming soon'}</p>
+      <p class="tc-hero-sub">${cur >= 0 ? `Level ${cur + 1} of ${TAICHI_LEVELS.length}${reached[L.key] ? ' · reached ' + esc(reached[L.key]) : ''}` : 'Sensei will set your level. Everyone starts with Beginner.'}</p>
+      <ol class="tc-track" aria-label="Levels">${track}</ol>
+    </section>
+    <section class="tc-focus">
+      <h3>${cur >= 0 ? 'What you’re working on' : 'Where everyone starts'}: ${esc(L.name)}</h3>
+      <ul>${L.items.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+    </section>`;
+  const others = TAICHI_LEVELS.map((l, i) => (i === focus ? '' : `<section class="tc-mini tc-mini--${stateOf(i)}">
+      <header><b>${esc(l.name)}</b><span>${stateOf(i) === 'done' ? '✓ ' : ''}${labelOf(stateOf(i))}${stateOf(i) === 'done' && reached[l.key] ? ' · ' + esc(reached[l.key]) : ''}</span></header>
+      <p>${l.items.map(esc).join(' · ')}</p></section>`)).join('');
+  return `<article class="licence tc-record">${head}${hero}<h3 class="tc-others-h">The other levels</h3><div class="tc-others">${others}</div>${foot}</article>`;
 }
 export function taichiFromForm(form) {
   const d = { reached: {} };

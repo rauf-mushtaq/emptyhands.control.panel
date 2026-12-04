@@ -612,7 +612,39 @@ body.in-chat .chat-compose { flex: none; position: static; }
 .tc-level--later { opacity: .62; }
 .licence--edit .tc-reached input { display: inline-block; width: 130px; min-height: 28px; margin-left: 6px; font-size: .85rem; }
 .licence--edit .tc-level--later { opacity: 1; }
-@media print { .tc-level { break-inside: avoid; } .tc-level--later { opacity: 1; } .tc-level, .tc-level-badge, .tc-step, .tc-state { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+.side-no { display: block; margin-top: 2px; font-size: .78rem; letter-spacing: .02em; color: var(--ink-3); }
+.student-no { font-variant-numeric: tabular-nums; letter-spacing: .03em; color: var(--bronze); }
+/* the student's own record: their level is the headline, the other levels quieter */
+.tc-hero { margin: 18px 0 0; padding: 20px 18px 18px; border-radius: 12px; text-align: center; background: linear-gradient(160deg, #fbf3f1, #f6ebe6); border: 2px solid var(--seal); font-family: Arial, Helvetica, sans-serif; }
+.tc-hero-k { margin: 0; font-size: .78rem; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--seal); }
+.tc-hero-level { margin: 4px 0 2px; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2rem, 9vw, 2.8rem); font-weight: 700; line-height: 1.1; color: #1c1a16; }
+.tc-hero-sub { margin: 0 0 16px; font-size: .92rem; color: #5b554a; }
+.tc-track { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); position: relative; }
+.tc-track::before { content: ''; position: absolute; left: 12.5%; right: 12.5%; top: 15px; height: 2px; background: #dcc9c2; }
+.tc-track li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: .74rem; color: #8a8274; line-height: 1.2; }
+.tc-dot { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: .82rem; background: #fff; border: 2px solid #d6cdbf; color: #8a8274; position: relative; }
+.tc-track--done .tc-dot { background: var(--ok); border-color: var(--ok); color: #fff; }
+.tc-track--current .tc-dot { width: 40px; height: 40px; margin-top: -4px; background: var(--seal); border-color: var(--seal); color: #fff; font-size: 1rem; box-shadow: 0 0 0 5px rgba(168, 52, 42, .15); }
+.tc-track--current .tc-lbl { color: var(--seal); font-weight: 700; font-size: .82rem; }
+.tc-track--done .tc-lbl { color: var(--ok); }
+.tc-focus { margin: 14px 0 0; padding: 16px 18px; border-radius: 12px; background: #fff; border: 1px solid #e3d6cf; box-shadow: 0 8px 22px -16px rgba(168, 52, 42, .5); font-family: Arial, Helvetica, sans-serif; }
+.tc-focus h3 { margin: 0 0 10px; font-family: Georgia, "Times New Roman", serif; font-size: 1.15rem; text-transform: none; letter-spacing: 0; }
+.tc-focus ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.tc-focus li { padding: 8px 0 8px 26px; border-top: 1px solid #f0e8e3; position: relative; font-size: 1.02rem; color: #1c1a16; }
+.tc-focus li:first-child { border-top: 0; }
+.tc-focus li::before { content: ''; position: absolute; left: 4px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--seal); }
+.licence h3.tc-others-h { margin-top: 22px; font-size: .82rem; color: #8a8274; }
+.tc-others { display: grid; gap: 8px; }
+.tc-mini { padding: 10px 12px; border-radius: 8px; border: 1px solid #e7e1d6; background: #faf8f3; font-family: Arial, Helvetica, sans-serif; color: #7b7466; }
+.tc-mini header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 3px; }
+.tc-mini header b { font-size: .92rem; color: #5b554a; }
+.tc-mini header span { font-size: .74rem; font-weight: 700; white-space: nowrap; }
+.tc-mini p { margin: 0; font-size: .8rem; line-height: 1.5; }
+.tc-mini--done header span { color: var(--ok); }
+.tc-mini--next { border-style: dashed; }
+.tc-mini--next header span { color: #7a5a1c; }
+.tc-mini--later { opacity: .8; }
+@media print { .tc-hero, .tc-focus, .tc-mini, .tc-dot { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .tc-level { break-inside: avoid; } .tc-level--later { opacity: 1; } .tc-level, .tc-level-badge, .tc-step, .tc-state { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 @media print {
   @page { size: A4; margin: 12mm; }
   body { background: #fff !important; padding: 0 !important; height: auto !important; overflow: visible !important; }

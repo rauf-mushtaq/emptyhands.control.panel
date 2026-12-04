@@ -227,6 +227,17 @@ async function firebaseBackend() {
     watchLicence: (uid, cb) => F.onSnapshot(ref('licences', uid), s => cb(s.exists() ? s.data() : null), () => cb(null)),
     // Tai Chi student records (taichi/{uid}): Sensei set the level; each student can read their own.
     getTaichi: async uid => { const s = await F.getDoc(ref('taichi', uid)); return s.exists() ? s.data() : null; },
+    // Student numbers: the next number from settings/counters, in one transaction, so two Sensei can't hand out
+    // the same one. `keep` is a number the student already has (typed on their licence before numbering).
+    assignStudentNo: (uid, keep = 0) => F.runTransaction(db, async tx => {
+      const cRef = ref('settings', 'counters'), uRef = ref('users', uid);
+      const c = await tx.get(cRef), u = await tx.get(uRef);
+      if (!u.exists()) return null;
+      if (u.data().studentNo) return u.data().studentNo;
+      const last = c.exists() ? (c.data().studentNo || 0) : 0, n = keep || last + 1;
+      tx.set(cRef, { studentNo: Math.max(last, n) }, { merge: true }); tx.update(uRef, { studentNo: n });
+      return n;
+    }),
     saveTaichi: (uid, data) => F.setDoc(ref('taichi', uid), { ...data, updatedAt: Date.now() }),
     watchTaichi: (uid, cb) => F.onSnapshot(ref('taichi', uid), s => cb(s.exists() ? s.data() : null), () => cb(null)),
 
@@ -407,6 +418,11 @@ function demoBackend() {
     saveLicence: async (uid, data) => save('lic:' + uid, { ...data, updatedAt: Date.now() }),
     watchLicence: (uid, cb) => watch('lic:' + uid, () => load('lic:' + uid, null), cb),
     getTaichi: async uid => load('tc:' + uid, null),
+    assignStudentNo: async (uid, keep = 0) => {
+      const u = users.all()[uid]; if (!u) return null; if (u.studentNo) return u.studentNo;
+      const last = load('counters', 0), n = keep || last + 1;
+      store('counters', Math.max(last, n)); users.put(uid, { ...u, studentNo: n }); return n;
+    },
     saveTaichi: async (uid, data) => save('tc:' + uid, { ...data, updatedAt: Date.now() }),
     watchTaichi: (uid, cb) => watch('tc:' + uid, () => load('tc:' + uid, null), cb),
     saveCoaches: async emails => store('coaches', emails),

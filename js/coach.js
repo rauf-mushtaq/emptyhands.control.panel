@@ -5,7 +5,7 @@ import { setupGradings, setGradings, drawGradings, gradingsDirty } from './gradi
 import {
   $, $$, esc, GRADES, DISCIPLINES, DOJOS, AUDIENCES, CLASS_CHATS, CLASS_JOURNALS, classChatName, renderYear, legendHTML, loadCalendar, calendarYears,
   noticeIsFor, homeworkIsFor, DEFAULT_FEES, FEE_GROUPS, FEE_LEVELS, paypalLink, longDate,
-  TYPES, countsAsPaid, paysPerLesson, lessonFeeFor, todayKey, whenText, monthKey, monthName, isMonthly, monthlyFeeFor, onApplication, money, PAY_METHODS, payMethod, shortDate, timeAgo, keyOf, download, toast, busy, messageHTML, wireEdits, editing, licenceHTML, licenceFromForm, taichiRecordHTML, taichiFromForm, taichiLevelName, senseiKey, threadId, threadParts, senseiList, MEDALS, MEDAL_REASONS, medalHTML,
+  TYPES, countsAsPaid, paysPerLesson, lessonFeeFor, todayKey, whenText, monthKey, monthName, isMonthly, monthlyFeeFor, onApplication, money, PAY_METHODS, payMethod, shortDate, timeAgo, keyOf, download, toast, busy, messageHTML, wireEdits, editing, licenceHTML, licenceFromForm, studentNoText, taichiRecordHTML, taichiFromForm, taichiLevelName, senseiKey, threadId, threadParts, senseiList, MEDALS, MEDAL_REASONS, medalHTML,
 } from './common.js';
 
 let api;
@@ -825,12 +825,37 @@ async function loadStudents() {
   drawHomeworkTargets();
   drawHomeworkAdmin();
   if (pay.month) drawPaid();
+  ensureStudentNumbers();
+}
+// Every accepted student gets a student number. A number Sensei already typed on their licence or Tai Chi
+// record (e.g. EH0002014) is kept; new numbers carry on from the highest, oldest members first.
+let numbering = false;
+async function ensureStudentNumbers() {
+  const missing = state.students.filter(s => s.role === 'student' && !s.studentNo);
+  if (!missing.length || numbering) return;
+  numbering = true;
+  try {
+    const keep = {};
+    await Promise.all(missing.map(async s => {
+      const [l, t] = await Promise.all([api.getLicence(s.id).catch(() => null), api.getTaichi(s.id).catch(() => null)]);
+      const m = String((l && l.membershipNo) || (t && t.membershipNo) || '').trim().match(/^EH\s*0*(\d{1,7})$/i);
+      if (m && +m[1]) keep[s.id] = +m[1];
+    }));
+    const taken = new Set(state.students.map(s => s.studentNo).filter(Boolean));
+    const order = [...missing].sort((a, b) => (keep[b.id] ? 1 : 0) - (keep[a.id] ? 1 : 0) || (a.acceptedAt || a.createdAt || 0) - (b.acceptedAt || b.createdAt || 0));
+    for (const s of order) {
+      const k = keep[s.id] && !taken.has(keep[s.id]) ? keep[s.id] : 0;
+      s.studentNo = await api.assignStudentNo(s.id, k);
+      if (s.studentNo) taken.add(s.studentNo);
+    }
+    drawStudents();
+  } catch (err) { console.warn('student numbers', err); } finally { numbering = false; }
 }
 function filteredStudents() {
   const q = $('#student-search').value.trim().toLowerCase();
   const f = $('#student-filter').value;
   return state.students.filter(s => (f === 'removed' || f === 'declined' ? s.role === f : s.role === 'student' && noticeIsFor({ audience: f }, s))
-    && (!q || [s.name, s.email, s.phone, s.guardian].some(v => (v || '').toLowerCase().includes(q))));
+    && (!q || [s.name, s.email, s.phone, s.guardian, studentNoText(s.studentNo)].some(v => (v || '').toLowerCase().includes(q))));
 }
 function drawStudents() {
   const list = filteredStudents();
@@ -838,7 +863,7 @@ function drawStudents() {
   $('#students-title').textContent = `${active} student${active === 1 ? '' : 's'}`;
   $('#students-empty').hidden = state.students.length > 0;
   $('#student-rows').innerHTML = list.map(s => `<tr>
-    <td data-th="Name"><b>${esc(s.name)}</b>${s.guardian ? `<small>Parent: ${esc(s.guardian)}</small>` : ''}</td>
+    <td data-th="Name"><b>${esc(s.name)}</b>${s.studentNo ? `<small class="student-no">${studentNoText(s.studentNo)}</small>` : ''}${s.guardian ? `<small>Parent: ${esc(s.guardian)}</small>` : ''}</td>
     <td data-th="Classes">${(s.disciplines || []).map(d => `<span class="tag">${DISCIPLINES[d] || esc(d)}</span>`).join(' ')}</td>
     <td data-th="Dojo">${DOJOS[s.dojo] || '—'}</td>
     <td data-th="Belt">${s.role === 'student'
@@ -1070,7 +1095,7 @@ async function drawLicences() {
   $('#lic-student').hidden = !list.length;
   if (!list.length) return;
   if (!list.some(s => s.id === lic.uid)) lic.uid = list[0].id;
-  $('#lic-student').innerHTML = list.map(s => `<option value="${esc(s.id)}"${s.id === lic.uid ? ' selected' : ''}>${esc(s.name || s.email)}</option>`).join('');
+  $('#lic-student').innerHTML = list.map(s => `<option value="${esc(s.id)}"${s.id === lic.uid ? ' selected' : ''}>${esc(s.name || s.email)}${s.studentNo ? ' · ' + studentNoText(s.studentNo) : ''}</option>`).join('');
   await openLicence(lic.uid);
 }
 async function openLicence(uid) {
@@ -1113,7 +1138,7 @@ async function drawTaichiRecords() {
   $('#form-taichi').hidden = !list.length; $('#tc-print').hidden = !list.length; $('#tc-student').hidden = !list.length;
   if (!list.length) return;
   if (!list.some(s => s.id === tcr.uid)) tcr.uid = list[0].id;
-  $('#tc-student').innerHTML = list.map(s => `<option value="${esc(s.id)}"${s.id === tcr.uid ? ' selected' : ''}>${esc(s.name || s.email)}</option>`).join('');
+  $('#tc-student').innerHTML = list.map(s => `<option value="${esc(s.id)}"${s.id === tcr.uid ? ' selected' : ''}>${esc(s.name || s.email)}${s.studentNo ? ' · ' + studentNoText(s.studentNo) : ''}</option>`).join('');
   await openTaichi(tcr.uid);
 }
 async function openTaichi(uid) {
