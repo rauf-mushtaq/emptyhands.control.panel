@@ -622,9 +622,9 @@ body.in-chat .chat-compose { flex: none; position: static; }
 .tc-track { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); position: relative; }
 .tc-track::before { content: ''; position: absolute; left: 12.5%; right: 12.5%; top: 15px; height: 2px; background: #dcc9c2; }
 .tc-track li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: .74rem; color: #8a8274; line-height: 1.2; }
-.tc-dot { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: .82rem; background: #fff; border: 2px solid #d6cdbf; color: #8a8274; position: relative; }
-.tc-track--done .tc-dot { background: var(--ok); border-color: var(--ok); color: #fff; }
-.tc-track--current .tc-dot { width: 40px; height: 40px; margin-top: -4px; background: var(--seal); border-color: var(--seal); color: #fff; font-size: 1rem; box-shadow: 0 0 0 5px rgba(168, 52, 42, .15); }
+.tc-pip { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: .82rem; background: #fff; border: 2px solid #d6cdbf; color: #8a8274; position: relative; }
+.tc-track--done .tc-pip { background: var(--ok); border-color: var(--ok); color: #fff; }
+.tc-track--current .tc-pip { width: 40px; height: 40px; margin-top: -4px; background: var(--seal); border-color: var(--seal); color: #fff; font-size: 1rem; box-shadow: 0 0 0 5px rgba(168, 52, 42, .15); }
 .tc-track--current .tc-lbl { color: var(--seal); font-weight: 700; font-size: .82rem; }
 .tc-track--done .tc-lbl { color: var(--ok); }
 .tc-focus { margin: 14px 0 0; padding: 16px 18px; border-radius: 12px; background: #fff; border: 1px solid #e3d6cf; box-shadow: 0 8px 22px -16px rgba(168, 52, 42, .5); font-family: Arial, Helvetica, sans-serif; }
@@ -644,7 +644,7 @@ body.in-chat .chat-compose { flex: none; position: static; }
 .tc-mini--next { border-style: dashed; }
 .tc-mini--next header span { color: #7a5a1c; }
 .tc-mini--later { opacity: .8; }
-@media print { .tc-hero, .tc-focus, .tc-mini, .tc-dot { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .tc-level { break-inside: avoid; } .tc-level--later { opacity: 1; } .tc-level, .tc-level-badge, .tc-step, .tc-state { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+@media print { .tc-hero, .tc-focus, .tc-mini, .tc-pip { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .tc-level { break-inside: avoid; } .tc-level--later { opacity: 1; } .tc-level, .tc-level-badge, .tc-step, .tc-state { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 @media print {
   @page { size: A4; margin: 12mm; }
   body { background: #fff !important; padding: 0 !important; height: auto !important; overflow: visible !important; }

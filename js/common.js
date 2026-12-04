@@ -197,7 +197,7 @@ export function taichiRecordHTML(r, p, { edit = false, logo = 'assets/img/logo.p
   }
   // Student: their level is the headline; the other levels are smaller, but all still there
   const focus = cur >= 0 ? cur : 0, L = TAICHI_LEVELS[focus];
-  const track = TAICHI_LEVELS.map((l, i) => `<li class="tc-track--${stateOf(i)}"><span class="tc-dot">${i < cur ? '✓' : i + 1}</span><span class="tc-lbl">${esc(l.name)}</span></li>`).join('');
+  const track = TAICHI_LEVELS.map((l, i) => `<li class="tc-track--${stateOf(i)}"><span class="tc-pip">${i < cur ? '✓' : i + 1}</span><span class="tc-lbl">${esc(l.name)}</span></li>`).join('');
   const hero = `<section class="tc-hero">
       <p class="tc-hero-k">${cur >= 0 ? 'Your level' : 'Your level is not set yet'}</p>
       <p class="tc-hero-level">${cur >= 0 ? esc(L.name) : 'Coming soon'}</p>
