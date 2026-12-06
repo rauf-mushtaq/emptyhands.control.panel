@@ -1084,6 +1084,14 @@ button.kata-card { padding: 0; border: 0; background: none; font: inherit; text-
 .tc-dot::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--seal); box-shadow: 0 0 0 2px #fff; }
 .tc-trail::before { content: ''; width: 22px; height: 4px; border-radius: 4px; background: linear-gradient(90deg, rgba(176,138,62,.15), #b08a3e); }
 .tc-arrow::before { content: '↑'; color: var(--seal); font-weight: 800; font-style: normal; }
+/* Yudansha page: portrait grading clips that play in the app */
+.yd-jp { margin-left: 6px; color: var(--bronze); font-family: var(--serif); font-size: .6em; font-weight: 500; }
+.yd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 16px; margin-top: 14px; }
+.yd-video { padding: 0; overflow: hidden; }
+.yd-video video { display: block; width: 100%; aspect-ratio: 9 / 16; max-height: 78vh; object-fit: contain; background: #1b1a1e; }
+.yd-body { padding: 12px 16px 16px; }
+.yd-body .eyebrow { margin: 0 0 2px; }
+.yd-body h2 { margin: 0; font-size: 1.3rem; }
 @media (min-width: 900px) {
   .hero { border-radius: 0 0 28px 28px; margin: -24px 0 0; }
   .sheet-body { margin: -34px 0 0; border-radius: 28px; padding: 24px; }
