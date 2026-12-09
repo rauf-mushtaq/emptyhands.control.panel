@@ -51,8 +51,9 @@ const rowBelt = r => r.target || (r.uid ? nextBelt((students().find(x => x.id ==
 const minFor = r => { const b = rowBelt(r); return b in MINIMUM ? MINIMUM[b] : null; };
 // Green when a mark meets the minimum for the student's grade, red when it's below.
 const band = (v, min) => (v === null || min === null ? '' : v >= min ? 's-hi' : 's-lo');
-const MARK = v => Math.round(Math.min(MAX_MARK, Math.max(0, v)) * 2) / 2; // out of MAX_MARK, in halves
-const fmt = v => (v === null ? '—' : (Math.round(v * 10) / 10).toString());
+// A mark is kept as Sensei types it (3.25 stays 3.25), to two decimal places, from 0 to MAX_MARK.
+const MARK = v => Math.round(Math.min(MAX_MARK, Math.max(0, v)) * 100) / 100;
+const fmt = v => (v === null ? '—' : (Math.round(v * 100) / 100).toString());
 const monthDay = key => {
   if (!key) return { d: '?', m: 'No date' };
   const t = dateOf(key);
@@ -144,7 +145,7 @@ function rowHTML(r, i) {
     </td>
     ${AREAS.map(a => {
       const v = num(r[a.key]);
-      return `<td data-th="${a.short}" class="gr-s"><input class="gr-score ${band(v, min)}" data-f="${a.key}" type="number" inputmode="decimal" min="0" max="${MAX_MARK}" step="0.5" value="${v === null ? '' : v}" aria-label="${esc(a.label)} mark${r.name ? ' for ' + esc(r.name) : ''}, out of ${MAX_MARK}"></td>`;
+      return `<td data-th="${a.short}" class="gr-s"><input class="gr-score ${band(v, min)}" data-f="${a.key}" type="number" inputmode="decimal" min="0" max="${MAX_MARK}" step="any" value="${v === null ? '' : v}" aria-label="${esc(a.label)} mark${r.name ? ' for ' + esc(r.name) : ''}, out of ${MAX_MARK}"></td>`;
     }).join('')}
     <td data-th="Average" class="gr-avg">${avgHTML(r, avg, min)}</td>
     <td data-th="Result"><select class="gr-result r-${esc(r.result || 'none')}" data-f="result" aria-label="Result"><option value="">—</option>${Object.entries(RESULTS).map(([k, v]) => `<option value="${k}"${r.result === k ? ' selected' : ''}>${v}</option>`).join('')}</select></td>
@@ -215,8 +216,10 @@ $('#gr-rows').addEventListener('change', e => {
   if (e.target.classList.contains('gr-score')) {
     const v = num(gr.open.rows[Number(e.target.closest('tr').dataset.i)][e.target.dataset.f]);
     const shown = v === null ? '' : String(v);
-    if (e.target.value.trim() !== shown) {
-      if (e.target.value.trim() !== '') toast(`Marks are out of ${MAX_MARK}, in halves: saved as ${shown}`);
+    const typed = e.target.value.trim();
+    if (typed !== shown) {
+      // Only say so when the mark itself changed (below 0, or more than two decimal places), not for 3.50 → 3.5.
+      if (typed !== '' && Number(typed) !== v) toast(`Marks are from 0 to ${MAX_MARK}, to two decimal places: saved as ${shown}`);
       e.target.value = shown;
     }
   } if (e.target.dataset.f === 'result' || e.target.dataset.f === 'target') e.target.dispatchEvent(new Event('input', { bubbles: true })); });

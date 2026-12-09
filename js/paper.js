@@ -104,7 +104,7 @@ export function paperHTML(g, list, offset = 0, rowH = 7.4) {
 
 // The results printout: each student's marks, average, result and comments, then the overall
 // comments and the guidelines.
-const fmt = v => (typeof v === 'number' ? String(Math.round(v * 10) / 10) : '');
+const fmt = v => (typeof v === 'number' ? String(Math.round(v * 100) / 100) : '');   // marks as given (3.25), averages to two places
 export function resultsHTML(g, list = g.rows, offset = 0) {
   const counts = Object.keys(RESULTS).map(k => [k, g.rows.filter(r => r.result === k).length]).filter(([, n]) => n);
   return `${headHTML(g, `${g.rows.length} student${g.rows.length === 1 ? '' : 's'}${counts.length ? ' · ' + counts.map(([k, n]) => `${n} ${RESULTS[k].toLowerCase()}`).join(', ') : ''} · marks out of ${MAX_MARK}`, 'Grading results')}

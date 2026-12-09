@@ -11,7 +11,7 @@ export const AREAS = [
 ];
 export const RESULTS = { CP: 'Conditional pass', P: 'Pass', M: 'Merit', D: 'Distinction', F: 'Fail' };
 
-// Marks are out of 5, in halves.
+// Marks are out of 5, to any point Sensei chooses (e.g. 3.25), up to two decimal places.
 export const MAX_MARK = 5;
 
 // The lowest mark (out of 5) a student should get in each area, by the belt they're grading for:
