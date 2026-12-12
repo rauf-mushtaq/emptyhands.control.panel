@@ -179,9 +179,15 @@ async function allowed(db, ip, secret) {
   });
 }
 
+// The visitor's address. Anyone can send their own X-Forwarded-For, but Google's front end adds the
+// address it actually saw at the end, so the last public address in the list is the real one (the
+// first can be made up, which used to let one visitor dodge the per-visitor limit). Private addresses
+// and Google's own front-end ranges (35.191.0.0/16, 130.211.0.0/22) are skipped.
+const PRIVATE = /^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|35\.191\.|130\.211\.[0-3]\.|::1$|::ffff:(10|127)\.|f[cd][0-9a-f]{2}:|fe80:)/i;
 function clientIp(req) {
-  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-  return fwd || req.ip || 'unknown';
+  const hops = String(req.headers['x-forwarded-for'] || '').split(',').map(s => s.trim()).filter(Boolean);
+  for (let i = hops.length - 1; i >= 0; i--) if (!PRIVATE.test(hops[i])) return hops[i];
+  return req.ip || 'unknown';
 }
 
 // The HTTP handler: GET says whether reports are available, POST writes one.

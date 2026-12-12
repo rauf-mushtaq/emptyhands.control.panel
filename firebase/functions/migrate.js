@@ -34,6 +34,17 @@ initializeApp({ projectId: 'emptyhands-student-portal' });
       if (Date.parse(u.metadata.creationTime) < BEFORE && !uids.has(u.uid)) { uids.add(u.uid); bound++; }
     } catch (err) { if (err.code !== 'auth/user-not-found') throw err; }
   }
+  // The head Sensei (OWNERS in firestore.rules) likewise, from when the rules started asking the head
+  // Sensei for a confirmed email too (13 December 2026). This runs before the rules are deployed, so
+  // the head Sensei is never locked out.
+  const OWNERS = ['info@emptyhands.co.uk'];
+  const OWNER_BEFORE = Date.parse('2026-12-13T00:00:00Z');
+  for (const email of OWNERS) {
+    try {
+      const u = await getAuth().getUserByEmail(email);
+      if (Date.parse(u.metadata.creationTime) < OWNER_BEFORE && !uids.has(u.uid)) { uids.add(u.uid); bound++; }
+    } catch (err) { if (err.code !== 'auth/user-not-found') throw err; }
+  }
   if (bound) await coachesRef.set({ uids: [...uids] }, { merge: true });
   console.log(`Existing Sensei accounts kept without email confirmation: ${bound} added, ${uids.size} in all`);
 

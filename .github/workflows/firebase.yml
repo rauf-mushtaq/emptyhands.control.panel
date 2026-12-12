@@ -78,10 +78,11 @@ jobs:
           # The deploy checks billing through the Cloud Billing API, which firebase-tools doesn't switch on itself.
           gcloud auth activate-service-account --key-file="$RUNNER_TEMP/key.json" --quiet
           gcloud services enable cloudbilling.googleapis.com --project emptyhands-student-portal --quiet
+          # Data updates first, so the new rules find what they expect (e.g. the head Sensei's account).
+          node functions/migrate.js
           deploy() { npx -y firebase-tools@14 deploy --only functions,firestore:rules --project emptyhands-student-portal --force --non-interactive; }
           # A first deploy can fail while Google finishes setting up new services; try again once after a pause.
           deploy || { echo "Retrying in 90 seconds…"; sleep 90; deploy; }
-          node functions/migrate.js
       - name: Let sign-in work on the app's own addresses
         if: env.HAS_KEY == 'true'
         run: |

@@ -20,8 +20,15 @@ service cloud.firestore {
       return email() in s.get('emails', [])
         && (request.auth.token.email_verified == true || request.auth.uid in s.get('uids', []));
     }
+    // The head Sensei too: a confirmed email, or the account that already held the address when
+    // this check was added (its uid is put in settings/coaches.uids by the deploy, see migrate.js).
+    // So if that account were ever deleted, whoever signed up with the address next couldn't take over.
+    function ownerAccount(s) {
+      return email() in OWNERS()
+        && (request.auth.token.email_verified == true || request.auth.uid in s.get('uids', []));
+    }
     function isCoach() {
-      return signedIn() && (email() in OWNERS() || listedCoach(coachSettings()));
+      return signedIn() && (ownerAccount(coachSettings()) || listedCoach(coachSettings()));
     }
     function isStudent() {
       return signedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'student';
@@ -95,12 +102,21 @@ service cloud.firestore {
     // 0-9 turned into _. The head Sensei (OWNERS) can read every chat, for safeguarding, but only
     // writes in their own and the shared ones.
     function myKey() { return email().replace('[^a-z0-9]', '_'); }
-    function isOwner() { return signedIn() && email() in OWNERS(); }
+    function isOwner() { return signedIn() && ownerAccount(coachSettings()); }
     function tStudent(tid) { return tid.split('~')[0]; }
     function tSensei(tid) { return tid.split('~').size() > 1 ? tid.split('~')[1] : 'all'; }
     function coachSends(tid) { return isCoach() && (tSensei(tid) == 'all' || tSensei(tid) == myKey()); }
     function coachReads(tid) { return coachSends(tid) || (isCoach() && isOwner()); }
     function studentIn(tid) { return signedIn() && request.auth.uid == tStudent(tid) && isStudent(); }
+    // A student's message shows their own name, or their parent's as the app offers it
+    // ('Name (parent)'), so no one can post as someone else. Spaces are tidied the way the
+    // app's "Sending as" list tidies them.
+    function tidy(s) { return s.replace('[ \\t\\n\\r\\f]+', ' ').replace('^ | $', ''); }
+    function myName(a) {
+      let p = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let g = p.get('guardian', '');
+      return a is string && (a == tidy(p.name) || (g is string && g != '' && a == tidy(g + ' (parent)')));
+    }
     // The chat summary (for Sensei's list): students may only update their own side of it.
     // coachUnread (Sensei's unread count) can only go up by one per message.
     function studentChatWrite(tid, keys, before) {
@@ -126,7 +142,7 @@ service cloud.firestore {
           && request.resource.data.get('author', '') is string && request.resource.data.get('author', '').size() <= 80
           && ((coachSends(tid) && request.resource.data.from == 'coach')
             || (studentIn(tid) && request.resource.data.from == 'student'
-                && request.resource.data.uid == request.auth.uid));
+                && request.resource.data.uid == request.auth.uid && myName(request.resource.data.get('author', ''))));
         // Sensei edit Sensei messages; the student edits their own.
         allow update: if validEdit()
           && ((coachSends(tid) && resource.data.from == 'coach')
@@ -150,7 +166,8 @@ service cloud.firestore {
         && request.resource.data.text is string
         && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000
         && ((isCoach() && request.resource.data.from == 'coach')
-          || (isStudent() && request.resource.data.from == 'student' && request.resource.data.uid == request.auth.uid));
+          || (isStudent() && request.resource.data.from == 'student' && request.resource.data.uid == request.auth.uid
+              && myName(request.resource.data.get('author', ''))));
       allow update: if canUseChannel(ch) && validEdit()
         && ((isCoach() && resource.data.from == 'coach')
           || (isStudent() && resource.data.from == 'student' && resource.data.uid == request.auth.uid));
@@ -265,9 +282,11 @@ service cloud.firestore {
     }
 
     // Sensei list: only the head Sensei adds or removes Sensei (and uids, set by the deploy).
-    // Every Sensei can set the name students see for them.
+    // Every Sensei can set the name students see for them. Accepted students read it for Sensei's
+    // names; a new sign-up only if their own email is listed (a new Sensei, before confirming it).
     match /settings/coaches {
-      allow read: if signedIn();
+      allow read: if isStudent() || isCoach()
+        || (signedIn() && (resource == null || email() in resource.data.get('emails', [])));
       allow write: if isOwner() || (isCoach() && resource != null
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['names'])
         && request.resource.data.names.diff(resource.data.get('names', {})).affectedKeys().hasOnly([myKey()])
